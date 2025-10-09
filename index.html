@@ -97,6 +97,13 @@
                 <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.txt" />
                 <i class="fas fa-file-import"></i>
             </label>
+            
+            <!-- Target Depth Import Button -->
+            <label id="targetDepthInputLabel" title="Import Target Depths">
+                <input type="file" id="targetDepthInput" accept=".xlsx,.xls,.csv,.txt" />
+                <i class="fas fa-bullseye"></i>
+            </label>
+            
             <label id="loadProgressLabel" title="Load Progress">
                 <input type="file" id="loadProgressInput" accept=".rah" />
                 <i class="fas fa-folder-open"></i>
@@ -113,6 +120,12 @@
             <button id="insightsButton" title="Insights">
                 <i class="fas fa-lightbulb"></i>
             </button>
+            
+            <!-- NEW: Collar Plot Button -->
+            <button id="collarPlotButton" title="Collar Plot">
+                <i class="fas fa-chart-scatter"></i>
+            </button>
+            
             <button id="downloadPDFBtn" title="Download PDF">
                 <i class="fas fa-file-pdf"></i>
             </button>
@@ -206,6 +219,70 @@
             <div class="modal-footer">
                 <button id="applyBenchmarkButton">Apply</button>
                 <button id="cancelBenchmarkButton">Cancel</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Data Preview Dialog -->
+    <div id="dataPreviewDialog" class="modal">
+        <div class="modal-content" id="previewDialogContent" style="width: 900px; max-width: 95%;">
+            <div class="modal-header">
+                <h2>Data Preview - Select Header Row</h2>
+                <span class="close" id="closePreview">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="input-group" style="margin-bottom: 20px;">
+                    <label for="headerRowInput" style="width: auto; margin-right: 10px;">Header Row Number:</label>
+                    <input type="number" id="headerRowInput" min="1" value="1" style="width: 100px;" />
+                    <span style="margin-left: 10px; color: #666; font-size: 14px;">
+                        (Row 1 is the first row in the preview)
+                    </span>
+                </div>
+                
+                <div style="max-height: 400px; overflow: auto; border: 1px solid #ddd; border-radius: 4px; -webkit-overflow-scrolling: touch;">
+                    <table id="previewTable" style="width: 100%; border-collapse: collapse;">
+                        <thead id="previewTableHead"></thead>
+                        <tbody id="previewTableBody"></tbody>
+                    </table>
+                </div>
+                
+                <div style="margin-top: 15px; padding: 12px; background: #f8f9fa; border-radius: 4px; border-left: 4px solid #1a2980;">
+                    <strong style="color: #1a2980;">Instructions:</strong> 
+                    <ul style="margin: 8px 0; padding-left: 20px; font-size: 14px; line-height: 1.6;">
+                        <li>Review the data preview above</li>
+                        <li>Specify which row contains your column headers (ID, X, Y, Z)</li>
+                        <li>All rows before the header row will be removed</li>
+                        <li>Expected columns: <strong>ID</strong> (column A), <strong>X</strong> (column B), <strong>Y</strong> (column C), <strong>Z</strong> (column D), <strong>Plan Length</strong> (column E - optional)</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="confirmImportButton" class="primary-button">
+                    <i class="fas fa-check"></i> Import Data
+                </button>
+                <button id="cancelImportButton" class="secondary-button">
+                    <i class="fas fa-times"></i> Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- NEW: Collar Plot Dialog -->
+    <div id="collarPlotDialog" class="modal">
+        <div class="modal-content" id="collarPlotDialogContent" style="width: 90vw; max-width: 1200px; height: 85vh;">
+            <div class="modal-header">
+                <h2>Collar Plot - Plan vs Actual Coordinates</h2>
+                <span class="close" id="closeCollarPlot">&times;</span>
+            </div>
+            <div class="modal-body" style="height: calc(100% - 120px); padding: 20px;">
+                <div style="width: 100%; height: 100%; position: relative;">
+                    <canvas id="collarPlotChart"></canvas>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="closeCollarPlotButton" class="secondary-button">
+                    <i class="fas fa-times"></i> Close
+                </button>
             </div>
         </div>
     </div>
