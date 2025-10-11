@@ -106,8 +106,16 @@ let currentFileName = '';
 let targetDepths = {}; // Will store { holeID: targetDepth }
 
 // Global variable for collar data
-let collarData = {}; // Will store { holeID: { planX, planY, actualX, actualY, targetDepth } }
+let collarData = {}; // Will store { holeID: { planX, planY, actualX, actualY, targetDepth, offset, gpsQuality, drillTime, drill, operator } }
 let collarPlotChart = null;
+
+// Global variable for cached images
+let cachedImages = {
+    gpsQuality: null,
+    shift: null,
+    drill: null,
+    operator: null
+};
 
 // Event listeners
 document.getElementById('fileInput').addEventListener('change', handleFile, false);
@@ -196,6 +204,7 @@ let burdenTolerance = 0.3;
 let spacingTolerance = 0.3;
 let stemmingTolerance = 0.3;
 let lengthTolerance = 0.5;
+let collarTolerance = 0.3;
 let lengthValue = null;
 let insightsVisible = false;
 let idsVisible = false;
@@ -253,6 +262,101 @@ const themeColors = {
     }
 };
 
+// Function to preload images on page load
+function preloadImages() {
+    const imageFiles = [
+        { name: 'GPS_QUALITY.png', key: 'gpsQuality' },
+        { name: 'SHIFT.png', key: 'shift' },
+        { name: 'DRILL.png', key: 'drill' },
+        { name: 'OPERATOR.png', key: 'operator' }
+    ];
+    
+    imageFiles.forEach(imageFile => {
+        const img = new Image();
+        img.crossOrigin = 'Anonymous';
+        
+        img.onload = function() {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = img.width;
+                canvas.height = img.height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0);
+                cachedImages[imageFile.key] = canvas.toDataURL('image/png');
+                console.log(`Successfully loaded and cached: ${imageFile.name}`);
+            } catch (error) {
+                console.log(`Error caching ${imageFile.name}:`, error);
+            }
+        };
+        
+        img.onerror = function() {
+            console.log(`Failed to preload: ${imageFile.name}`);
+        };
+        
+        // Try multiple possible paths
+        img.src = imageFile.name;
+    });
+}
+
+// Call preloadImages when page loads
+window.addEventListener('load', preloadImages);
+
+// Function to load image as base64 - USE CACHED VERSION
+function loadImageAsBase64(imageName) {
+    return new Promise((resolve, reject) => {
+        // Map image names to cached keys
+        const imageMap = {
+            'GPS_QUALITY.png': 'gpsQuality',
+            'SHIFT.png': 'shift',
+            'DRILL.png': 'drill',
+            'OPERATOR.png': 'operator'
+        };
+        
+        const cacheKey = imageMap[imageName];
+        
+        // If we have a cached version, use it
+        if (cacheKey && cachedImages[cacheKey]) {
+            console.log(`Using cached image: ${imageName}`);
+            resolve(cachedImages[cacheKey]);
+            return;
+        }
+        
+        // Otherwise try to load it
+        console.log(`Cached image not available for: ${imageName}, attempting to load...`);
+        const img = new Image();
+        img.crossOrigin = 'Anonymous';
+        
+        img.onload = function() {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = img.width;
+                canvas.height = img.height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0);
+                const dataURL = canvas.toDataURL('image/png');
+                
+                // Cache it for future use
+                if (cacheKey) {
+                    cachedImages[cacheKey] = dataURL;
+                }
+                
+                resolve(dataURL);
+            } catch (error) {
+                console.log('Error converting image to base64:', error);
+                resolve(null);
+            }
+        };
+        
+        img.onerror = function() {
+            console.log('Failed to load image:', imageName);
+            resolve(null);
+        };
+        
+        // Try to load the image
+        img.src = imageName;
+    });
+}
+
 // Function to handle target depth file import
 function handleTargetDepthFile(event) {
     const file = event.target.files[0];
@@ -308,20 +412,34 @@ function handleTargetDepthFile(event) {
     }
 }
 
-// Function to process target depth data
+// Function to process target depth data - stops at blank row to exclude redrills
 function processTargetDepthData(data) {
     targetDepths = {};
     collarData = {};
     
-    for (let i = 4; i < data.length; i++) {
+    // Start from row 4 (index 4) where headers are
+    // Data starts from row 5 (index 5)
+    for (let i = 5; i < data.length; i++) {
         const row = data[i];
-        if (row && row.length > 21) {
-            const holeID = row[7];
-            const planX = row[11]; // Column L (index 11)
-            const planY = row[12]; // Column M (index 12)
-            const actualX = row[14]; // Column O (index 14)
-            const actualY = row[15]; // Column P (index 15)
-            const targetDepth = row[21];
+        
+        // Check if row is blank (stop processing - redrills follow)
+        if (!row || row.length === 0 || row.every(cell => cell === undefined || cell === null || cell === '')) {
+            console.log('Found blank row at index', i, '- stopping data processing (excluding redrills)');
+            break;
+        }
+        
+        if (row.length > 22) {
+            const drill = row[3];           // Column D (index 3)
+            const operator = row[5];        // Column F (index 5)
+            const holeID = row[7];          // Column H (index 7)
+            const drillTime = row[8];       // Column I (index 8)
+            const planX = row[11];          // Column L (index 11)
+            const planY = row[12];          // Column M (index 12)
+            const actualX = row[14];        // Column O (index 14)
+            const actualY = row[15];        // Column P (index 15)
+            const offset = row[18];         // Column S (index 18)
+            const targetDepth = row[21];    // Column V (index 21)
+            const gpsQuality = row[22];     // Column W (index 22)
             
             if (holeID !== undefined && holeID !== null && holeID !== '' &&
                 targetDepth !== undefined && targetDepth !== null && targetDepth !== '') {
@@ -332,11 +450,12 @@ function processTargetDepthData(data) {
                     targetDepths[holeIDStr] = targetDepthNum;
                 }
                 
-                // Store collar data
+                // Store comprehensive collar data
                 const planXNum = parseFloat(planX);
                 const planYNum = parseFloat(planY);
                 const actualXNum = parseFloat(actualX);
                 const actualYNum = parseFloat(actualY);
+                const offsetNum = parseFloat(offset);
                 
                 if (!isNaN(planXNum) && !isNaN(planYNum) && !isNaN(actualXNum) && !isNaN(actualYNum)) {
                     collarData[holeIDStr] = {
@@ -344,7 +463,12 @@ function processTargetDepthData(data) {
                         planY: planYNum,
                         actualX: actualXNum,
                         actualY: actualYNum,
-                        targetDepth: targetDepthNum
+                        targetDepth: targetDepthNum,
+                        offset: !isNaN(offsetNum) ? offsetNum : 0,
+                        gpsQuality: gpsQuality !== undefined ? String(gpsQuality).trim() : 'Unknown',
+                        drillTime: drillTime,
+                        drill: drill !== undefined ? String(drill).trim() : 'Unknown',
+                        operator: operator !== undefined ? String(operator).trim() : 'Unknown'
                     };
                 }
             }
@@ -352,7 +476,195 @@ function processTargetDepthData(data) {
     }
     
     console.log('Target depths loaded:', targetDepths);
-    console.log('Collar data loaded:', collarData);
+    console.log('Collar data loaded (excluding redrills):', collarData);
+}
+
+// Function to calculate collar compliance metrics
+function calculateCollarComplianceMetrics() {
+    let total = 0, good = 0, sum = 0, max = -Infinity, min = Infinity;
+    
+    Object.values(collarData).forEach(hole => {
+        if (hole.offset !== undefined && !isNaN(hole.offset)) {
+            total++;
+            sum += hole.offset;
+            if (hole.offset <= collarTolerance) good++;
+            if (hole.offset > max) max = hole.offset;
+            if (hole.offset < min) min = hole.offset;
+        }
+    });
+    
+    return {
+        total: total,
+        good: good,
+        avg: total > 0 ? sum / total : 0,
+        max: max,
+        min: min,
+        compliance: total > 0 ? (good / total) * 100 : 0
+    };
+}
+
+// Function to get GPS quality statistics
+function getGPSQualityStats() {
+    const gpsStats = {};
+    let total = 0;
+    
+    Object.values(collarData).forEach(hole => {
+        const quality = hole.gpsQuality || 'Unknown';
+        if (!gpsStats[quality]) {
+            gpsStats[quality] = 0;
+        }
+        gpsStats[quality]++;
+        total++;
+    });
+    
+    // Convert to array with percentages
+    const result = [];
+    for (const [quality, count] of Object.entries(gpsStats)) {
+        result.push({
+            quality: quality,
+            count: count,
+            percentage: total > 0 ? (count / total) * 100 : 0
+        });
+    }
+    
+    return result;
+}
+
+// Function to determine shift from time
+function getShift(drillTime) {
+    if (!drillTime) return 'Unknown';
+    
+    // Try to parse time
+    let hour = 0;
+    
+    // Handle different time formats
+    if (typeof drillTime === 'string') {
+        // Format like "14:30:00" or "2:30 PM"
+        const timeMatch = drillTime.match(/(\d{1,2}):(\d{2})/);
+        if (timeMatch) {
+            hour = parseInt(timeMatch[1]);
+            // Check for PM indicator
+            if (drillTime.toLowerCase().includes('pm') && hour < 12) {
+                hour += 12;
+            }
+        }
+    } else if (typeof drillTime === 'number') {
+        // Excel serial number
+        const fraction = drillTime - Math.floor(drillTime);
+        hour = Math.floor(fraction * 24);
+    }
+    
+    // Day shift: 6 AM (6) to 6 PM (18)
+    // Night shift: 6 PM (18) to 6 AM (6)
+    if (hour >= 6 && hour < 18) {
+        return 'DAY';
+    } else {
+        return 'NIGHT';
+    }
+}
+
+// Function to get shift statistics
+function getShiftStats() {
+    const shiftStats = {
+        'DAY': { total: 0, deviated: 0 },
+        'NIGHT': { total: 0, deviated: 0 }
+    };
+    
+    Object.values(collarData).forEach(hole => {
+        const shift = getShift(hole.drillTime);
+        if (shift !== 'Unknown' && shiftStats[shift]) {
+            shiftStats[shift].total++;
+            if (hole.offset > collarTolerance) {
+                shiftStats[shift].deviated++;
+            }
+        }
+    });
+    
+    const result = [];
+    for (const [shift, stats] of Object.entries(shiftStats)) {
+        const compliance = stats.total > 0 ? ((stats.total - stats.deviated) / stats.total) * 100 : 0;
+        result.push({
+            shift: shift,
+            total: stats.total,
+            deviated: stats.deviated,
+            compliance: compliance
+        });
+    }
+    
+    return result;
+}
+
+// Function to get drill statistics - sorted by compliance
+function getDrillStats() {
+    const drillStats = {};
+    
+    Object.values(collarData).forEach(hole => {
+        const drill = hole.drill || 'Unknown';
+        if (!drillStats[drill]) {
+            drillStats[drill] = { total: 0, deviated: 0 };
+        }
+        drillStats[drill].total++;
+        if (hole.offset > collarTolerance) {
+            drillStats[drill].deviated++;
+        }
+    });
+    
+    const result = [];
+    for (const [drill, stats] of Object.entries(drillStats)) {
+        const compliance = stats.total > 0 ? ((stats.total - stats.deviated) / stats.total) * 100 : 0;
+        result.push({
+            drill: drill,
+            total: stats.total,
+            deviated: stats.deviated,
+            compliance: compliance
+        });
+    }
+    
+    // Sort by compliance (highest to lowest)
+    result.sort((a, b) => b.compliance - a.compliance);
+    
+    return result;
+}
+
+// Function to get operator statistics - sorted by compliance
+function getOperatorStats() {
+    const operatorStats = {};
+    
+    Object.values(collarData).forEach(hole => {
+        const operator = hole.operator || 'Unknown';
+        const drill = hole.drill || 'Unknown';
+        const key = `${operator}|${drill}`;
+        
+        if (!operatorStats[key]) {
+            operatorStats[key] = {
+                operator: operator,
+                drill: drill,
+                total: 0,
+                deviated: 0
+            };
+        }
+        operatorStats[key].total++;
+        if (hole.offset > collarTolerance) {
+            operatorStats[key].deviated++;
+        }
+    });
+    
+    const result = [];
+    for (const stats of Object.values(operatorStats)) {
+        const compliance = stats.total > 0 ? ((stats.total - stats.deviated) / stats.total) * 100 : 0;
+        result.push({
+            operator: stats.operator,
+            drill: stats.drill,
+            total: stats.total,
+            deviated: stats.deviated,
+            compliance: compliance
+        });
+    }
+    
+    // Sort by compliance (highest to lowest)
+    result.sort((a, b) => b.compliance - a.compliance);
+    
+    return result;
 }
 
 // Updated handleFile function with preview
@@ -887,7 +1199,7 @@ function showToast(message) {
     }, 3000);
 }
 
-// UPDATED: plotData function to include red dot dataset
+// plotData function with onClick handler
 function plotData(data) {
     const ids = [];
     const xValues = [];
@@ -994,12 +1306,27 @@ function plotData(data) {
             onClick: function (evt, elements) {
                 if (elements && elements.length > 0) {
                     const datasetIndex = elements[0].datasetIndex;
+                    const clickedIndex = elements[0].index;
                     
-                    // Only open text box for main dataset (index 0)
-                    if (datasetIndex === 0) {
-                        const index = elements[0].index;
+                    // If clicking on red dot dataset (index 1), find the corresponding main dataset point
+                    if (datasetIndex === 1) {
+                        // Get the ID of the clicked red dot
+                        const redDotId = myChart.data.datasets[1].data[clickedIndex].id;
+                        
+                        // Find the corresponding index in the main dataset
+                        const mainDatasetIndex = myChart.data.datasets[0].data.findIndex(
+                            point => point.id === redDotId
+                        );
+                        
+                        if (mainDatasetIndex !== -1) {
+                            const canvasPosition = Chart.helpers.getRelativePosition(evt, myChart);
+                            showTextBox(canvasPosition, 0, mainDatasetIndex);
+                        }
+                    }
+                    // Handle clicks on main dataset (index 0)
+                    else if (datasetIndex === 0) {
                         const canvasPosition = Chart.helpers.getRelativePosition(evt, myChart);
-                        showTextBox(canvasPosition, datasetIndex, index);
+                        showTextBox(canvasPosition, datasetIndex, clickedIndex);
                     }
                 }
             },
@@ -1444,7 +1771,7 @@ Underdrill: ${planMetrics.below}<br>
     document.getElementById('spacingCompliance').innerHTML = '';
 }
 
-// UPDATED: exportToExcel with filename_qaqc format
+// exportToExcel with filename_qaqc format
 function exportToExcel() {
     const worksheetData = [['ID', 'Burden', 'Spacing', 'Stemming', 'Length', 'Plan Length', 'Target Depth']];
     let hasData = false;
@@ -1515,6 +1842,7 @@ function createProgressDataObject() {
         spacingTolerance: spacingTolerance,
         stemmingTolerance: stemmingTolerance,
         lengthTolerance: lengthTolerance,
+        collarTolerance: collarTolerance,
         jsonData: jsonData,
         importedFileName: importedFileName,
         insightsVisible: insightsVisible,
@@ -1657,6 +1985,7 @@ async function loadProgress(event) {
             if (progressData.spacingTolerance !== undefined) spacingTolerance = progressData.spacingTolerance;
             if (progressData.stemmingTolerance !== undefined) stemmingTolerance = progressData.stemmingTolerance;
             if (progressData.lengthTolerance !== undefined) lengthTolerance = progressData.lengthTolerance;
+            if (progressData.collarTolerance !== undefined) collarTolerance = progressData.collarTolerance;
             
             importedFileName = progressData.importedFileName || 'QAQC';
             
@@ -1847,7 +2176,7 @@ function calculateMetricsForPlanLength() {
     };
 }
 
-// NEW: Collar Plot Functions
+// Collar Plot Functions
 function showCollarPlot() {
     if (Object.keys(collarData).length === 0) {
         showToast('Please import Target Depths file first to view collar plot');
@@ -2399,7 +2728,144 @@ function addRawDataTable(doc, data, startX, startY) {
     }
 }
 
-function downloadPDF() {
+// Function to draw simple fallback icons if images don't load
+function drawFallbackIcon(doc, x, y, width, height, iconType) {
+    const centerX = x + width / 2;
+    const centerY = y + height / 2;
+    const radius = Math.min(width, height) / 3;
+    
+    doc.setDrawColor(100);
+    doc.setLineWidth(1);
+    
+    switch(iconType) {
+        case 'gpsQuality':
+            // Draw a location pin icon
+            doc.circle(centerX, centerY - radius/2, radius, 'S');
+            doc.setFillColor(100);
+            doc.circle(centerX, centerY - radius/2, radius/2, 'F');
+            break;
+            
+        case 'shift':
+            // Draw a sun/moon icon
+            doc.circle(centerX, centerY, radius, 'S');
+            doc.setFillColor(100);
+            doc.circle(centerX + radius/3, centerY - radius/3, radius/2, 'F');
+            break;
+            
+        case 'drill':
+            // Draw a drill icon (triangle with line)
+            doc.setFillColor(100);
+            doc.triangle(centerX, centerY - radius, 
+                        centerX - radius, centerY + radius,
+                        centerX + radius, centerY + radius, 'FD');
+            break;
+            
+        case 'operator':
+            // Draw a person icon
+            doc.circle(centerX, centerY - radius, radius/2, 'S');
+            doc.line(centerX, centerY - radius/2, centerX, centerY + radius);
+            doc.line(centerX - radius, centerY, centerX + radius, centerY);
+            break;
+    }
+}
+
+// Function to add summary table with image on the left - UPDATED WITH FALLBACK
+async function addSummaryTableWithImage(doc, x, y, headers, data, imageName, imageWidth, imageHeight) {
+    const tableStartX = x + imageWidth + 5;
+    const rowHeight = 10;
+    const colWidths = headers.map(() => Math.floor((190 - imageWidth - 5) / headers.length));
+    
+    // Map image names to icon types
+    const iconTypeMap = {
+        'GPS_QUALITY.png': 'gpsQuality',
+        'SHIFT.png': 'shift',
+        'DRILL.png': 'drill',
+        'OPERATOR.png': 'operator'
+    };
+    
+    const iconType = iconTypeMap[imageName];
+    
+    // Try to load and add image on the left using base64
+    let imageAdded = false;
+    try {
+        console.log(`Attempting to add image: ${imageName}`);
+        const imageData = await loadImageAsBase64(imageName);
+        if (imageData) {
+            console.log(`Successfully loaded ${imageName}, adding to PDF at position (${x}, ${y})`);
+            doc.addImage(imageData, 'PNG', x, y, imageWidth, imageHeight);
+            console.log(`Image ${imageName} added successfully`);
+            imageAdded = true;
+        } else {
+            console.log(`No image data returned for: ${imageName}, drawing fallback icon`);
+        }
+    } catch (e) {
+        console.log('Error adding image to PDF:', imageName, e);
+    }
+    
+    // Draw fallback icon if image wasn't added
+    if (!imageAdded && iconType) {
+        console.log(`Drawing fallback icon for: ${iconType}`);
+        drawFallbackIcon(doc, x, y, imageWidth, imageHeight, iconType);
+    }
+    
+    // Draw header with black background
+    doc.setFillColor(0);
+    const totalWidth = colWidths.reduce((a, b) => a + b, 0);
+    doc.rect(tableStartX, y, totalWidth, rowHeight, 'F');
+    
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(255, 255, 255);
+    let currentX = tableStartX;
+    headers.forEach((header, i) => {
+        doc.text(header, currentX + (colWidths[i] / 2), y + (rowHeight / 2) + 3, { align: 'center' });
+        currentX += colWidths[i];
+    });
+    
+    doc.setTextColor(0);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    
+    // Draw data rows
+    data.forEach((row, i) => {
+        const rowY = y + rowHeight + (i * rowHeight);
+        
+        // Draw cell borders (black lines, no shading)
+        doc.setDrawColor(0);
+        doc.setLineWidth(0.5);
+        doc.rect(tableStartX, rowY, totalWidth, rowHeight);
+        
+        // Draw cell content
+        currentX = tableStartX;
+        Object.values(row).forEach((value, j) => {
+            // Draw vertical lines between cells
+            if (j > 0) {
+                doc.line(currentX, rowY, currentX, rowY + rowHeight);
+            }
+            
+            const displayValue = typeof value === 'number' ? 
+                (headers[j].includes('%') ? `${value.toFixed(1)}%` : value.toFixed(0)) : 
+                String(value);
+            
+            // Color code compliance percentages
+            if (headers[j].includes('Compliance')) {
+                if (value >= 80) {
+                    doc.setTextColor(0, 128, 0);
+                } else {
+                    doc.setTextColor(255, 0, 0);
+                }
+            }
+            
+            doc.text(displayValue, currentX + (colWidths[j] / 2), rowY + (rowHeight / 2) + 3, { align: 'center' });
+            doc.setTextColor(0);
+            
+            currentX += colWidths[j];
+        });
+    });
+}
+
+// downloadPDF function with BASE64 image loading
+async function downloadPDF() {
     try {
         const { jsPDF } = window.jspdf;
         
@@ -2505,6 +2971,9 @@ function downloadPDF() {
                 } else if (title === "STEMMING") {
                     doc.text(`Over stemming: ${metricData.above}`, startX, textStartY + 35);
                     doc.text(`Under stemming: ${metricData.below}`, startX, textStartY + 42);
+                } else if (title === "COLLAR COMPLIANCE") {
+                    doc.text(`Average Offset: ${metricData.avg.toFixed(2)}`, startX, textStartY + 35);
+                    doc.text(`Max Offset: ${metricData.max !== -Infinity ? metricData.max.toFixed(2) : 'N/A'}`, startX, textStartY + 42);
                 }
 
                 if (data.length > 0) {
@@ -2571,6 +3040,26 @@ function downloadPDF() {
         let lengthPlanMetrics = calculateMetricsForPlanLength();
         addMetricSection("LENGTH (vs Plan)", plotData.lengthPlan, plotLabels.lengthPlan, 0, lengthTolerance, lengthPlanMetrics);
         
+        // Add Collar Compliance section
+        if (Object.keys(collarData).length > 0) {
+            if (startY > 230) {
+                doc.addPage();
+                startY = 30;
+            }
+            
+            const collarMetrics = calculateCollarComplianceMetrics();
+            
+            // Prepare collar offset data for bar chart
+            const collarOffsets = [];
+            Object.values(collarData).forEach(hole => {
+                if (hole.offset !== undefined && !isNaN(hole.offset)) {
+                    collarOffsets.push(hole.offset);
+                }
+            });
+            
+            addMetricSection("COLLAR COMPLIANCE", collarOffsets, [], collarTolerance, collarTolerance, collarMetrics);
+        }
+        
         startY += 10;
         
         const tableData = [];
@@ -2619,6 +3108,177 @@ function downloadPDF() {
             const plotY = 40;
             
             drawCollarPlotOnPDF(doc, plotX, plotY, plotWidth, plotHeight);
+            
+            // Add summary tables on a new page
+            doc.addPage('a4', 'portrait');
+            startY = 30;
+            
+            doc.setFontSize(16);
+            doc.setFont('helvetica', 'bold');
+            doc.text('Summary Statistics', 105, startY, { align: 'center' });
+            
+            startY += 15;
+            
+            // 1. GPS Quality Table
+            const gpsStats = getGPSQualityStats();
+            if (gpsStats.length > 0) {
+                const gpsTableData = gpsStats.map(stat => ({
+                    quality: stat.quality,
+                    total: stat.count,
+                    percentage: stat.percentage
+                }));
+                
+                await addSummaryTableWithImage(doc, 15, startY, ['GPS Quality', 'Total Holes', '%'], 
+                    gpsTableData, 'GPS_QUALITY.png', 30, 30);
+                
+                startY += 10 + (gpsTableData.length * 10) + 15;
+            }
+            
+            // 2. Shift Table
+            const shiftStats = getShiftStats();
+            if (shiftStats.length > 0) {
+                if (startY > 220) {
+                    doc.addPage();
+                    startY = 30;
+                }
+                
+                const shiftTableData = shiftStats.map(stat => ({
+                    shift: stat.shift,
+                    total: stat.total,
+                    deviated: stat.deviated,
+                    compliance: stat.compliance
+                }));
+                
+                await addSummaryTableWithImage(doc, 15, startY, ['Shift', 'Total Holes', 'Deviated Holes', '% Compliance'], 
+                    shiftTableData, 'SHIFT.png', 30, 30);
+                
+                startY += 10 + (shiftTableData.length * 10) + 15;
+            }
+            
+            // 3. Drill Table (sorted by compliance)
+            const drillStats = getDrillStats();
+            if (drillStats.length > 0) {
+                if (startY > 220) {
+                    doc.addPage();
+                    startY = 30;
+                }
+                
+                const drillTableData = drillStats.map(stat => ({
+                    drill: stat.drill,
+                    total: stat.total,
+                    deviated: stat.deviated,
+                    compliance: stat.compliance
+                }));
+                
+                await addSummaryTableWithImage(doc, 15, startY, ['Drill', 'Total Holes', 'Deviated Holes', '% Compliance'], 
+                    drillTableData, 'DRILL.png', 30, 30);
+                
+                startY += 10 + (drillTableData.length * 10) + 15;
+            }
+            
+            // 4. Operator Table (sorted by compliance) - FIXED
+            const operatorStats = getOperatorStats();
+            if (operatorStats.length > 0) {
+                if (startY > 150) {
+                    doc.addPage();
+                    startY = 30;
+                }
+                
+                // Show first 15 operators per page
+                const operatorsPerPage = 15;
+                const pageOperators = operatorStats.slice(0, operatorsPerPage);
+                
+                const operatorTableData = pageOperators.map(stat => ({
+                    operator: stat.operator,
+                    drill: stat.drill,
+                    total: stat.total,
+                    deviated: stat.deviated,
+                    compliance: stat.compliance
+                }));
+                
+                // Draw image on the left
+                try {
+                    const imageData = await loadImageAsBase64('OPERATOR.png');
+                    if (imageData) {
+                        doc.addImage(imageData, 'PNG', 15, startY, 30, 30);
+                    }
+                } catch (e) {
+                    console.log('Could not add OPERATOR image:', e);
+                }
+                
+                // FIXED: Adjust column widths for operator table to fit within page
+                const opTableX = 50;
+                const opTableY = startY;
+                const pageWidth = doc.internal.pageSize.width;
+                const availableWidth = pageWidth - opTableX - 15; // 15mm margin on right
+                const opColWidths = [
+                    availableWidth * 0.25,  // Operator: 25%
+                    availableWidth * 0.20,  // Drill: 20%
+                    availableWidth * 0.20,  // Total Holes: 20%
+                    availableWidth * 0.20,  // Deviated: 20%
+                    availableWidth * 0.15   // Compliance: 15%
+                ];
+                const rowHeight = 10;
+                
+                // Draw header
+                doc.setFillColor(0);
+                const totalWidth = opColWidths.reduce((a, b) => a + b, 0);
+                doc.rect(opTableX, opTableY, totalWidth, rowHeight, 'F');
+                
+                doc.setFontSize(10);
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(255, 255, 255);
+                const opHeaders = ['Operator', 'Drill', 'Total Holes', 'Deviated', '% Compliance'];
+                let currentX = opTableX;
+                opHeaders.forEach((header, i) => {
+                    doc.text(header, currentX + (opColWidths[i] / 2), opTableY + (rowHeight / 2) + 3, { align: 'center' });
+                    currentX += opColWidths[i];
+                });
+                
+                doc.setTextColor(0);
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(10);
+                
+                // Draw data rows
+                operatorTableData.forEach((row, i) => {
+                    const rowY = opTableY + rowHeight + (i * rowHeight);
+                    
+                    // Draw cell borders (black lines, no shading)
+                    doc.setDrawColor(0);
+                    doc.setLineWidth(0.5);
+                    doc.rect(opTableX, rowY, totalWidth, rowHeight);
+                    
+                    currentX = opTableX;
+                    [row.operator, row.drill, row.total, row.deviated, row.compliance].forEach((value, j) => {
+                        // Draw vertical lines between cells
+                        if (j > 0) {
+                            doc.line(currentX, rowY, currentX, rowY + rowHeight);
+                        }
+                        
+                        const displayValue = j === 4 ? `${value.toFixed(1)}%` : 
+                                           (typeof value === 'number' ? value.toFixed(0) : String(value));
+                        
+                        if (j === 4) {
+                            if (value >= 80) {
+                                doc.setTextColor(0, 128, 0);
+                            } else {
+                                doc.setTextColor(255, 0, 0);
+                            }
+                        }
+                        
+                        doc.text(displayValue, currentX + (opColWidths[j] / 2), rowY + (rowHeight / 2) + 3, { align: 'center' });
+                        doc.setTextColor(0);
+                        currentX += opColWidths[j];
+                    });
+                });
+                
+                if (operatorStats.length > operatorsPerPage) {
+                    doc.setFontSize(10);
+                    doc.setFont('helvetica', 'italic');
+                    doc.text(`* Showing ${operatorsPerPage} of ${operatorStats.length} operators`, opTableX, 
+                        opTableY + rowHeight * (operatorsPerPage + 1) + 5);
+                }
+            }
         }
 
         addFooter(doc);
