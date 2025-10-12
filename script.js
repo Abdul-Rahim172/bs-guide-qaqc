@@ -2,7 +2,6 @@
 let deferredPrompt;
 let isAppInstalled = false;
 
-// Register Service Worker
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js')
@@ -93,23 +92,16 @@ if (action === 'import') {
   });
 }
 
-// Custom Keypad Variables
 let keypadVisible = false;
 let activeInput = null;
 let draggingTextBox = false;
 
-// Global variables for data preview
 let previewData = null;
 let currentFileName = '';
 
-// Global variable for target depths
-let targetDepths = {}; // Will store { holeID: targetDepth }
+let targetDepths = {};
+let collarData = {};
 
-// Global variable for collar data
-let collarData = {}; // Will store { holeID: { planX, planY, actualX, actualY, targetDepth, offset, gpsQuality, drillTime, drill, operator } }
-let collarPlotChart = null;
-
-// Global variable for cached images
 let cachedImages = {
     gpsQuality: null,
     shift: null,
@@ -117,7 +109,8 @@ let cachedImages = {
     operator: null
 };
 
-// Event listeners
+let userComments = '';
+
 document.getElementById('fileInput').addEventListener('change', handleFile, false);
 document.getElementById('targetDepthInput').addEventListener('change', handleTargetDepthFile, false);
 document.getElementById('loadProgressInput').addEventListener('change', loadProgress, false);
@@ -131,7 +124,7 @@ document.getElementById('fitViewButton').addEventListener('click', fitView);
 document.getElementById('downloadPDFBtn').addEventListener('click', downloadPDF);
 document.getElementById('benchmarkButton').addEventListener('click', openBenchmarkDialog);
 document.getElementById('themeButton').addEventListener('click', toggleThemeDropdown);
-document.getElementById('collarPlotButton').addEventListener('click', showCollarPlot);
+document.getElementById('commentsButton').addEventListener('click', showCommentsDialog);
 
 document.getElementById('increasePointSizeButton').addEventListener('click', increasePointSize);
 document.getElementById('decreasePointSizeButton').addEventListener('click', decreasePointSize);
@@ -157,8 +150,18 @@ document.getElementById('closePreview').addEventListener('click', closeDataPrevi
 document.getElementById('cancelImportButton').addEventListener('click', closeDataPreview);
 document.getElementById('confirmImportButton').addEventListener('click', confirmDataImport);
 
-document.getElementById('closeCollarPlot').addEventListener('click', closeCollarPlot);
-document.getElementById('closeCollarPlotButton').addEventListener('click', closeCollarPlot);
+document.getElementById('closeComments').addEventListener('click', closeCommentsDialog);
+document.getElementById('closeCommentsButton').addEventListener('click', closeCommentsDialog);
+document.getElementById('saveCommentsButton').addEventListener('click', saveComments);
+
+document.getElementById('fontFamily').addEventListener('change', applyFontFamily);
+document.getElementById('fontSize').addEventListener('change', applyFontSize);
+document.getElementById('fontColor').addEventListener('change', applyFontColor);
+document.getElementById('boldBtn').addEventListener('click', () => document.execCommand('bold'));
+document.getElementById('italicBtn').addEventListener('click', () => document.execCommand('italic'));
+document.getElementById('underlineBtn').addEventListener('click', () => document.execCommand('underline'));
+document.getElementById('bulletBtn').addEventListener('click', () => document.execCommand('insertUnorderedList'));
+document.getElementById('numberBtn').addEventListener('click', () => document.execCommand('insertOrderedList'));
 
 let dragDialog = document.getElementById('draggableDialog');
 let dialogHeader = document.getElementById('dialogHeader');
@@ -190,9 +193,9 @@ document.getElementById('dataPreviewDialog').addEventListener('click', function(
     }
 });
 
-document.getElementById('collarPlotDialog').addEventListener('click', function(event) {
+document.getElementById('commentsDialog').addEventListener('click', function(event) {
     if (event.target === this) {
-        closeCollarPlot();
+        closeCommentsDialog();
     }
 });
 
@@ -262,7 +265,47 @@ const themeColors = {
     }
 };
 
-// Function to preload images on page load
+function showCommentsDialog() {
+    const dialog = document.getElementById('commentsDialog');
+    const editor = document.getElementById('commentsEditor');
+    
+    editor.innerHTML = userComments;
+    
+    dialog.style.display = 'block';
+}
+
+function closeCommentsDialog() {
+    const dialog = document.getElementById('commentsDialog');
+    dialog.style.display = 'none';
+}
+
+function saveComments() {
+    const editor = document.getElementById('commentsEditor');
+    userComments = editor.innerHTML;
+    
+    showToast('Comments saved successfully!');
+}
+
+function applyFontFamily() {
+    const fontFamily = document.getElementById('fontFamily').value;
+    document.execCommand('fontName', false, fontFamily);
+}
+
+function applyFontSize() {
+    const fontSize = document.getElementById('fontSize').value;
+    document.execCommand('fontSize', false, '7');
+    const fontElements = document.getElementById('commentsEditor').querySelectorAll('font[size="7"]');
+    fontElements.forEach(element => {
+        element.removeAttribute('size');
+        element.style.fontSize = fontSize + 'pt';
+    });
+}
+
+function applyFontColor() {
+    const color = document.getElementById('fontColor').value;
+    document.execCommand('foreColor', false, color);
+}
+
 function preloadImages() {
     const imageFiles = [
         { name: 'GPS_QUALITY.png', key: 'gpsQuality' },
@@ -293,18 +336,14 @@ function preloadImages() {
             console.log(`Failed to preload: ${imageFile.name}`);
         };
         
-        // Try multiple possible paths
         img.src = imageFile.name;
     });
 }
 
-// Call preloadImages when page loads
 window.addEventListener('load', preloadImages);
 
-// Function to load image as base64 - USE CACHED VERSION
 function loadImageAsBase64(imageName) {
     return new Promise((resolve, reject) => {
-        // Map image names to cached keys
         const imageMap = {
             'GPS_QUALITY.png': 'gpsQuality',
             'SHIFT.png': 'shift',
@@ -314,14 +353,12 @@ function loadImageAsBase64(imageName) {
         
         const cacheKey = imageMap[imageName];
         
-        // If we have a cached version, use it
         if (cacheKey && cachedImages[cacheKey]) {
             console.log(`Using cached image: ${imageName}`);
             resolve(cachedImages[cacheKey]);
             return;
         }
         
-        // Otherwise try to load it
         console.log(`Cached image not available for: ${imageName}, attempting to load...`);
         const img = new Image();
         img.crossOrigin = 'Anonymous';
@@ -335,7 +372,6 @@ function loadImageAsBase64(imageName) {
                 ctx.drawImage(img, 0, 0);
                 const dataURL = canvas.toDataURL('image/png');
                 
-                // Cache it for future use
                 if (cacheKey) {
                     cachedImages[cacheKey] = dataURL;
                 }
@@ -352,12 +388,10 @@ function loadImageAsBase64(imageName) {
             resolve(null);
         };
         
-        // Try to load the image
         img.src = imageName;
     });
 }
 
-// Function to handle target depth file import
 function handleTargetDepthFile(event) {
     const file = event.target.files[0];
     if (file) {
@@ -387,7 +421,6 @@ function handleTargetDepthFile(event) {
                 
                 showToast(`Target depths imported successfully! Found ${Object.keys(targetDepths).length} holes with collar data.`);
                 
-                // Update chart to show red dots
                 updateChartColors();
                 
             } catch (error) {
@@ -412,34 +445,31 @@ function handleTargetDepthFile(event) {
     }
 }
 
-// Function to process target depth data - stops at blank row to exclude redrills
 function processTargetDepthData(data) {
     targetDepths = {};
     collarData = {};
     
-    // Start from row 4 (index 4) where headers are
-    // Data starts from row 5 (index 5)
     for (let i = 5; i < data.length; i++) {
         const row = data[i];
         
-        // Check if row is blank (stop processing - redrills follow)
         if (!row || row.length === 0 || row.every(cell => cell === undefined || cell === null || cell === '')) {
             console.log('Found blank row at index', i, '- stopping data processing (excluding redrills)');
             break;
         }
         
         if (row.length > 22) {
-            const drill = row[3];           // Column D (index 3)
-            const operator = row[5];        // Column F (index 5)
-            const holeID = row[7];          // Column H (index 7)
-            const drillTime = row[8];       // Column I (index 8)
-            const planX = row[11];          // Column L (index 11)
-            const planY = row[12];          // Column M (index 12)
-            const actualX = row[14];        // Column O (index 14)
-            const actualY = row[15];        // Column P (index 15)
-            const offset = row[18];         // Column S (index 18)
-            const targetDepth = row[21];    // Column V (index 21)
-            const gpsQuality = row[22];     // Column W (index 22)
+            const drill = row[3];
+            const operator = row[5];
+            const holeID = row[7];
+            const drillTime = row[8];
+            const planX = row[11];
+            const planY = row[12];
+            const actualX = row[14];
+            const actualY = row[15];
+            const offset = row[18];
+            const sensorDepth = row[20];
+            const targetDepth = row[21];
+            const gpsQuality = row[22];
             
             if (holeID !== undefined && holeID !== null && holeID !== '' &&
                 targetDepth !== undefined && targetDepth !== null && targetDepth !== '') {
@@ -450,12 +480,12 @@ function processTargetDepthData(data) {
                     targetDepths[holeIDStr] = targetDepthNum;
                 }
                 
-                // Store comprehensive collar data
                 const planXNum = parseFloat(planX);
                 const planYNum = parseFloat(planY);
                 const actualXNum = parseFloat(actualX);
                 const actualYNum = parseFloat(actualY);
                 const offsetNum = parseFloat(offset);
+                const sensorDepthNum = parseFloat(sensorDepth);
                 
                 if (!isNaN(planXNum) && !isNaN(planYNum) && !isNaN(actualXNum) && !isNaN(actualYNum)) {
                     collarData[holeIDStr] = {
@@ -468,7 +498,8 @@ function processTargetDepthData(data) {
                         gpsQuality: gpsQuality !== undefined ? String(gpsQuality).trim() : 'Unknown',
                         drillTime: drillTime,
                         drill: drill !== undefined ? String(drill).trim() : 'Unknown',
-                        operator: operator !== undefined ? String(operator).trim() : 'Unknown'
+                        operator: operator !== undefined ? String(operator).trim() : 'Unknown',
+                        sensorDepth: !isNaN(sensorDepthNum) ? sensorDepthNum : null
                     };
                 }
             }
@@ -479,9 +510,9 @@ function processTargetDepthData(data) {
     console.log('Collar data loaded (excluding redrills):', collarData);
 }
 
-// Function to calculate collar compliance metrics
 function calculateCollarComplianceMetrics() {
     let total = 0, good = 0, sum = 0, max = -Infinity, min = Infinity;
+    let between1and2 = 0, greaterThan2 = 0;
     
     Object.values(collarData).forEach(hole => {
         if (hole.offset !== undefined && !isNaN(hole.offset)) {
@@ -490,6 +521,9 @@ function calculateCollarComplianceMetrics() {
             if (hole.offset <= collarTolerance) good++;
             if (hole.offset > max) max = hole.offset;
             if (hole.offset < min) min = hole.offset;
+            
+            if (hole.offset > 1 && hole.offset <= 2) between1and2++;
+            if (hole.offset > 2) greaterThan2++;
         }
     });
     
@@ -499,11 +533,12 @@ function calculateCollarComplianceMetrics() {
         avg: total > 0 ? sum / total : 0,
         max: max,
         min: min,
-        compliance: total > 0 ? (good / total) * 100 : 0
+        compliance: total > 0 ? (good / total) * 100 : 0,
+        between1and2: between1and2,
+        greaterThan2: greaterThan2
     };
 }
 
-// Function to get GPS quality statistics
 function getGPSQualityStats() {
     const gpsStats = {};
     let total = 0;
@@ -517,7 +552,6 @@ function getGPSQualityStats() {
         total++;
     });
     
-    // Convert to array with percentages
     const result = [];
     for (const [quality, count] of Object.entries(gpsStats)) {
         result.push({
@@ -530,32 +564,24 @@ function getGPSQualityStats() {
     return result;
 }
 
-// Function to determine shift from time
 function getShift(drillTime) {
     if (!drillTime) return 'Unknown';
     
-    // Try to parse time
     let hour = 0;
     
-    // Handle different time formats
     if (typeof drillTime === 'string') {
-        // Format like "14:30:00" or "2:30 PM"
         const timeMatch = drillTime.match(/(\d{1,2}):(\d{2})/);
         if (timeMatch) {
             hour = parseInt(timeMatch[1]);
-            // Check for PM indicator
             if (drillTime.toLowerCase().includes('pm') && hour < 12) {
                 hour += 12;
             }
         }
     } else if (typeof drillTime === 'number') {
-        // Excel serial number
         const fraction = drillTime - Math.floor(drillTime);
         hour = Math.floor(fraction * 24);
     }
     
-    // Day shift: 6 AM (6) to 6 PM (18)
-    // Night shift: 6 PM (18) to 6 AM (6)
     if (hour >= 6 && hour < 18) {
         return 'DAY';
     } else {
@@ -563,7 +589,6 @@ function getShift(drillTime) {
     }
 }
 
-// Function to get shift statistics
 function getShiftStats() {
     const shiftStats = {
         'DAY': { total: 0, deviated: 0 },
@@ -594,7 +619,6 @@ function getShiftStats() {
     return result;
 }
 
-// Function to get drill statistics - sorted by compliance
 function getDrillStats() {
     const drillStats = {};
     
@@ -620,18 +644,22 @@ function getDrillStats() {
         });
     }
     
-    // Sort by compliance (highest to lowest)
     result.sort((a, b) => b.compliance - a.compliance);
     
     return result;
 }
 
-// Function to get operator statistics - sorted by compliance
+function truncateOperatorName(name) {
+    if (!name) return name;
+    const words = String(name).trim().split(/\s+/);
+    return words.slice(0, 2).join(' ');
+}
+
 function getOperatorStats() {
     const operatorStats = {};
     
     Object.values(collarData).forEach(hole => {
-        const operator = hole.operator || 'Unknown';
+        const operator = truncateOperatorName(hole.operator) || 'Unknown';
         const drill = hole.drill || 'Unknown';
         const key = `${operator}|${drill}`;
         
@@ -661,13 +689,91 @@ function getOperatorStats() {
         });
     }
     
-    // Sort by compliance (highest to lowest)
     result.sort((a, b) => b.compliance - a.compliance);
     
     return result;
 }
 
-// Updated handleFile function with preview
+function getOverdrillData() {
+    const overdrills = [];
+    
+    Object.values(storedValues).forEach(dataset => {
+        Object.values(dataset).forEach(point => {
+            if (point.length !== undefined && point.id) {
+                const holeIDStr = String(point.id);
+                const targetDepth = targetDepths[holeIDStr];
+                const collar = collarData[holeIDStr];
+                
+                if (targetDepth !== undefined && !isNaN(targetDepth)) {
+                    const dippedDepth = point.length;
+                    const varianceTargetDipped = dippedDepth - targetDepth;
+                    
+                    if (varianceTargetDipped > 0) {
+                        const sensorDepth = collar ? collar.sensorDepth : null;
+                        const varianceTargetSensor = sensorDepth !== null ? sensorDepth - targetDepth : null;
+                        
+                        overdrills.push({
+                            drill: collar ? collar.drill : 'Unknown',
+                            operator: collar ? truncateOperatorName(collar.operator) : 'Unknown',
+                            holeID: holeIDStr,
+                            targetDepth: targetDepth,
+                            plannedDepth: point.planLength || '-',
+                            sensorDepth: sensorDepth !== null ? sensorDepth : '-',
+                            dippedDepth: dippedDepth,
+                            varianceTargetSensor: varianceTargetSensor,
+                            varianceTargetDipped: varianceTargetDipped
+                        });
+                    }
+                }
+            }
+        });
+    });
+    
+    overdrills.sort((a, b) => b.varianceTargetDipped - a.varianceTargetDipped);
+    
+    return overdrills;
+}
+
+function getUnderdrillData() {
+    const underdrills = [];
+    
+    Object.values(storedValues).forEach(dataset => {
+        Object.values(dataset).forEach(point => {
+            if (point.length !== undefined && point.id) {
+                const holeIDStr = String(point.id);
+                const targetDepth = targetDepths[holeIDStr];
+                const collar = collarData[holeIDStr];
+                
+                if (targetDepth !== undefined && !isNaN(targetDepth)) {
+                    const dippedDepth = point.length;
+                    const varianceTargetDipped = dippedDepth - targetDepth;
+                    
+                    if (varianceTargetDipped < 0) {
+                        const sensorDepth = collar ? collar.sensorDepth : null;
+                        const varianceTargetSensor = sensorDepth !== null ? sensorDepth - targetDepth : null;
+                        
+                        underdrills.push({
+                            drill: collar ? collar.drill : 'Unknown',
+                            operator: collar ? truncateOperatorName(collar.operator) : 'Unknown',
+                            holeID: holeIDStr,
+                            targetDepth: targetDepth,
+                            plannedDepth: point.planLength || '-',
+                            sensorDepth: sensorDepth !== null ? sensorDepth : '-',
+                            dippedDepth: dippedDepth,
+                            varianceTargetSensor: varianceTargetSensor,
+                            varianceTargetDipped: varianceTargetDipped
+                        });
+                    }
+                }
+            }
+        });
+    });
+    
+    underdrills.sort((a, b) => a.varianceTargetDipped - b.varianceTargetDipped);
+    
+    return underdrills;
+}
+
 function handleFile(event) {
     const file = event.target.files[0];
     if (file) {
@@ -729,7 +835,7 @@ function showDataPreview(data) {
     tableHead.innerHTML = '';
     tableBody.innerHTML = '';
     
-    headerRowInput.value = 1;
+    headerRowInput.value = 7;
     
     const previewRows = Math.min(20, data.length);
     
@@ -1080,7 +1186,6 @@ function updateChartColors() {
     const pointColor = themeColor.point;
     const pointColorSelected = themeColor.selected;
     
-    // Update main dataset colors
     myChart.data.datasets[0].backgroundColor = function(context) {
         const index = context.dataIndex;
         const id = context.chart.data.datasets[0].data[index].id;
@@ -1102,7 +1207,6 @@ function updateChartColors() {
         return hasData ? pointColorSelected : pointColor;
     };
     
-    // Update red dot dataset (target depth indicators)
     if (myChart.data.datasets.length > 1) {
         const redDotData = [];
         myChart.data.datasets[0].data.forEach(point => {
@@ -1136,6 +1240,14 @@ async function loadSavedTheme() {
 
 document.addEventListener('DOMContentLoaded', function() {
     loadSavedTheme();
+    
+    loadFromIndexedDB('userComments').then(comments => {
+        if (comments) {
+            userComments = comments;
+        }
+    }).catch(e => {
+        console.log('Could not load comments');
+    });
 });
 
 function openBenchmarkDialog() {
@@ -1146,6 +1258,7 @@ function openBenchmarkDialog() {
     document.getElementById('dialogSpacingToleranceInput').value = spacingTolerance;
     document.getElementById('dialogStemmingToleranceInput').value = stemmingTolerance;
     document.getElementById('dialogLengthToleranceInput').value = lengthTolerance;
+    document.getElementById('dialogCollarToleranceInput').value = collarTolerance;
     
     const dialog = document.getElementById('draggableDialog');
     dialog.style.top = '';
@@ -1166,6 +1279,7 @@ function applyBenchmarks() {
     spacingTolerance = parseFloat(document.getElementById('dialogSpacingToleranceInput').value);
     stemmingTolerance = parseFloat(document.getElementById('dialogStemmingToleranceInput').value);
     lengthTolerance = parseFloat(document.getElementById('dialogLengthToleranceInput').value);
+    collarTolerance = parseFloat(document.getElementById('dialogCollarToleranceInput').value);
     
     if (insightsVisible) {
         calculateInsights();
@@ -1199,7 +1313,6 @@ function showToast(message) {
     }, 3000);
 }
 
-// plotData function with onClick handler
 function plotData(data) {
     const ids = [];
     const xValues = [];
@@ -1236,7 +1349,6 @@ function plotData(data) {
         myChart.destroy();
     }
     
-    // Create red dot data for holes with target depths
     const redDotData = [];
     xValues.forEach((x, index) => {
         const holeIDStr = String(ids[index]);
@@ -1308,12 +1420,9 @@ function plotData(data) {
                     const datasetIndex = elements[0].datasetIndex;
                     const clickedIndex = elements[0].index;
                     
-                    // If clicking on red dot dataset (index 1), find the corresponding main dataset point
                     if (datasetIndex === 1) {
-                        // Get the ID of the clicked red dot
                         const redDotId = myChart.data.datasets[1].data[clickedIndex].id;
                         
-                        // Find the corresponding index in the main dataset
                         const mainDatasetIndex = myChart.data.datasets[0].data.findIndex(
                             point => point.id === redDotId
                         );
@@ -1323,7 +1432,6 @@ function plotData(data) {
                             showTextBox(canvasPosition, 0, mainDatasetIndex);
                         }
                     }
-                    // Handle clicks on main dataset (index 0)
                     else if (datasetIndex === 0) {
                         const canvasPosition = Chart.helpers.getRelativePosition(evt, myChart);
                         showTextBox(canvasPosition, datasetIndex, clickedIndex);
@@ -1771,7 +1879,6 @@ Underdrill: ${planMetrics.below}<br>
     document.getElementById('spacingCompliance').innerHTML = '';
 }
 
-// exportToExcel with filename_qaqc format
 function exportToExcel() {
     const worksheetData = [['ID', 'Burden', 'Spacing', 'Stemming', 'Length', 'Plan Length', 'Target Depth']];
     let hasData = false;
@@ -1807,7 +1914,6 @@ function exportToExcel() {
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Sheet1');
 
-    // Use importedFileName with _qaqc suffix
     const exportFilename = `${importedFileName}_qaqc.xlsx`;
     XLSX.writeFile(workbook, exportFilename);
 }
@@ -1855,7 +1961,8 @@ function createProgressDataObject() {
         labelOffsetY: labelOffsetY,
         theme: currentTheme,
         targetDepths: targetDepths,
-        collarData: collarData
+        collarData: collarData,
+        userComments: userComments
     };
 }
 
@@ -1876,6 +1983,8 @@ async function saveProgress() {
     }
     
     updateAllTextBoxValues();
+    
+    await saveToIndexedDB('userComments', userComments);
     
     const progressData = createProgressDataObject();
     
@@ -1913,6 +2022,8 @@ async function saveAsProgress() {
     }
     
     updateAllTextBoxValues();
+    
+    await saveToIndexedDB('userComments', userComments);
     
     const progressData = createProgressDataObject();
     
@@ -2017,6 +2128,11 @@ async function loadProgress(event) {
             
             if (progressData.collarData) {
                 collarData = progressData.collarData;
+            }
+            
+            if (progressData.userComments) {
+                userComments = progressData.userComments;
+                saveToIndexedDB('userComments', userComments);
             }
             
             if (jsonData) {
@@ -2176,191 +2292,13 @@ function calculateMetricsForPlanLength() {
     };
 }
 
-// Collar Plot Functions
-function showCollarPlot() {
-    if (Object.keys(collarData).length === 0) {
-        showToast('Please import Target Depths file first to view collar plot');
-        return;
-    }
-    
-    const dialog = document.getElementById('collarPlotDialog');
-    dialog.style.display = 'block';
-    
-    // Create collar plot
-    setTimeout(() => {
-        createCollarPlot();
-    }, 100);
-}
+// PDF Generation Functions
 
-function closeCollarPlot() {
-    const dialog = document.getElementById('collarPlotDialog');
-    dialog.style.display = 'none';
-    
-    if (collarPlotChart) {
-        collarPlotChart.destroy();
-        collarPlotChart = null;
-    }
-}
-
-function createCollarPlot() {
-    const ctx = document.getElementById('collarPlotChart').getContext('2d');
-    
-    if (collarPlotChart) {
-        collarPlotChart.destroy();
-    }
-    
-    // Prepare data for plotting
-    const planPoints = [];
-    const actualPoints = [];
-    
-    Object.entries(collarData).forEach(([holeID, coords]) => {
-        planPoints.push({
-            x: coords.planX,
-            y: coords.planY,
-            id: holeID
-        });
-        actualPoints.push({
-            x: coords.actualX,
-            y: coords.actualY,
-            id: holeID
-        });
-    });
-    
-    // Calculate bounds for better visualization
-    const allX = [...planPoints.map(p => p.x), ...actualPoints.map(p => p.x)];
-    const allY = [...planPoints.map(p => p.y), ...actualPoints.map(p => p.y)];
-    
-    const minX = Math.min(...allX);
-    const maxX = Math.max(...allX);
-    const minY = Math.min(...allY);
-    const maxY = Math.max(...allY);
-    
-    const xPadding = (maxX - minX) * 0.1;
-    const yPadding = (maxY - minY) * 0.1;
-    
-    collarPlotChart = new Chart(ctx, {
-        type: 'scatter',
-        data: {
-            datasets: [
-                {
-                    label: 'Plan Coordinates',
-                    data: planPoints,
-                    borderColor: 'rgba(0, 0, 255, 1)',
-                    backgroundColor: 'rgba(0, 0, 255, 0)',
-                    pointBorderWidth: 2,
-                    pointRadius: 6,
-                    pointHoverRadius: 8,
-                    showLine: false
-                },
-                {
-                    label: 'Actual Coordinates',
-                    data: actualPoints,
-                    borderColor: 'rgba(255, 0, 0, 1)',
-                    backgroundColor: 'rgba(255, 0, 0, 0.6)',
-                    pointBorderWidth: 2,
-                    pointRadius: 6,
-                    pointHoverRadius: 8,
-                    showLine: false
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: true,
-            aspectRatio: 1.5,
-            plugins: {
-                legend: {
-                    display: true,
-                    position: 'top',
-                    labels: {
-                        font: {
-                            size: 14
-                        },
-                        usePointStyle: true
-                    }
-                },
-                tooltip: {
-                    callbacks: {
-                        title: function(tooltipItems) {
-                            return `Hole ID: ${tooltipItems[0].raw.id}`;
-                        },
-                        label: function(context) {
-                            return `X: ${context.parsed.x.toFixed(2)}, Y: ${context.parsed.y.toFixed(2)}`;
-                        }
-                    }
-                },
-                zoom: {
-                    pan: {
-                        enabled: true,
-                        mode: 'xy'
-                    },
-                    zoom: {
-                        wheel: {
-                            enabled: true
-                        },
-                        pinch: {
-                            enabled: true
-                        },
-                        mode: 'xy'
-                    }
-                }
-            },
-            scales: {
-                x: {
-                    type: 'linear',
-                    position: 'bottom',
-                    title: {
-                        display: true,
-                        text: 'X Coordinate',
-                        font: {
-                            size: 14,
-                            weight: 'bold'
-                        }
-                    },
-                    min: minX - xPadding,
-                    max: maxX + xPadding,
-                    ticks: {
-                        font: {
-                            size: 12
-                        }
-                    },
-                    grid: {
-                        color: 'rgba(0, 0, 0, 0.1)'
-                    }
-                },
-                y: {
-                    type: 'linear',
-                    title: {
-                        display: true,
-                        text: 'Y Coordinate',
-                        font: {
-                            size: 14,
-                            weight: 'bold'
-                        }
-                    },
-                    min: minY - yPadding,
-                    max: maxY + yPadding,
-                    ticks: {
-                        font: {
-                            size: 12
-                        }
-                    },
-                    grid: {
-                        color: 'rgba(0, 0, 0, 0.1)'
-                    }
-                }
-            }
-        }
-    });
-}
-
-// Function to draw collar plot on PDF canvas
-function drawCollarPlotOnPDF(doc, x, y, width, height) {
+function drawCollarPlotOnPDF(doc, x, y, width, height, patternName) {
     if (Object.keys(collarData).length === 0) {
         return;
     }
     
-    // Prepare data
     const planPoints = [];
     const actualPoints = [];
     
@@ -2369,7 +2307,6 @@ function drawCollarPlotOnPDF(doc, x, y, width, height) {
         actualPoints.push({ x: coords.actualX, y: coords.actualY, id: holeID });
     });
     
-    // Calculate bounds
     const allX = [...planPoints.map(p => p.x), ...actualPoints.map(p => p.x)];
     const allY = [...planPoints.map(p => p.y), ...actualPoints.map(p => p.y)];
     
@@ -2381,26 +2318,37 @@ function drawCollarPlotOnPDF(doc, x, y, width, height) {
     const rangeX = maxX - minX;
     const rangeY = maxY - minY;
     
-    // Draw border
     doc.setDrawColor(0);
     doc.setLineWidth(0.5);
     doc.rect(x, y, width, height);
     
-    // Draw title
     doc.setFontSize(16);
     doc.setFont('helvetica', 'bold');
-    doc.text('Collar Plot - Plan vs Actual Coordinates', x + width / 2, y - 5, { align: 'center' });
+    doc.text(`${patternName} Plot`, x + width / 2, y - 10, { align: 'center' });
     
-    // Draw axes
+    const legendY = y - 5;
+    const legendStartX = x + width / 2 - 30;
+    
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    
+    doc.setDrawColor(0, 0, 255);
+    doc.setFillColor(255, 255, 255);
+    doc.circle(legendStartX, legendY, 1.5, 'D');
+    doc.setTextColor(0);
+    doc.text('Plan', legendStartX + 5, legendY + 1);
+    
+    doc.setDrawColor(255, 0, 0);
+    doc.setFillColor(255, 0, 0);
+    doc.circle(legendStartX + 30, legendY, 1.5, 'FD');
+    doc.text('Actual', legendStartX + 35, legendY + 1);
+    
     doc.setDrawColor(100);
     doc.setLineWidth(0.3);
     
-    // X-axis
     doc.line(x, y + height, x + width, y + height);
-    // Y-axis
     doc.line(x, y, x, y + height);
     
-    // Draw grid lines
     doc.setDrawColor(200);
     doc.setLineWidth(0.1);
     const gridLines = 10;
@@ -2409,13 +2357,10 @@ function drawCollarPlotOnPDF(doc, x, y, width, height) {
         const gridX = x + (width / gridLines) * i;
         const gridY = y + (height / gridLines) * i;
         
-        // Vertical grid lines
         doc.line(gridX, y, gridX, y + height);
-        // Horizontal grid lines
         doc.line(x, gridY, x + width, gridY);
     }
     
-    // Function to convert data coordinates to PDF coordinates
     function toCanvasX(dataX) {
         return x + ((dataX - minX) / rangeX) * width;
     }
@@ -2424,64 +2369,34 @@ function drawCollarPlotOnPDF(doc, x, y, width, height) {
         return y + height - ((dataY - minY) / rangeY) * height;
     }
     
-    // Draw plan points (blue outline, no fill)
     doc.setDrawColor(0, 0, 255);
     doc.setFillColor(255, 255, 255);
     planPoints.forEach(point => {
         const canvasX = toCanvasX(point.x);
         const canvasY = toCanvasY(point.y);
-        doc.circle(canvasX, canvasY, 1.5, 'D'); // 'D' for outline only
+        doc.circle(canvasX, canvasY, 1.5, 'D');
     });
     
-    // Draw actual points (red with fill)
     doc.setDrawColor(255, 0, 0);
     doc.setFillColor(255, 0, 0);
     actualPoints.forEach(point => {
         const canvasX = toCanvasX(point.x);
         const canvasY = toCanvasY(point.y);
-        doc.circle(canvasX, canvasY, 1.5, 'FD'); // 'FD' for fill and outline
+        doc.circle(canvasX, canvasY, 1.5, 'FD');
     });
     
-    // Draw legend
-    const legendX = x + width - 60;
-    const legendY = y + 10;
-    
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    
-    // Plan legend
-    doc.setDrawColor(0, 0, 255);
-    doc.setFillColor(255, 255, 255);
-    doc.circle(legendX, legendY, 1.5, 'D');
-    doc.setTextColor(0);
-    doc.text('Plan', legendX + 5, legendY + 1);
-    
-    // Actual legend
-    doc.setDrawColor(255, 0, 0);
-    doc.setFillColor(255, 0, 0);
-    doc.circle(legendX, legendY + 8, 1.5, 'FD');
-    doc.text('Actual', legendX + 5, legendY + 9);
-    
-    // Add axis labels
     doc.setFontSize(11);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(0);
     
-    // X-axis label
-    doc.text('X Coordinate', x + width / 2, y + height + 10, { align: 'center' });
-    
-    // Y-axis label (rotated)
     doc.text('Y Coordinate', x - 10, y + height / 2, { angle: 90, align: 'center' });
     
-    // Add min/max labels
     doc.setFontSize(8);
     doc.setFont('helvetica', 'normal');
     
-    // X-axis min/max
     doc.text(minX.toFixed(1), x, y + height + 5, { align: 'left' });
     doc.text(maxX.toFixed(1), x + width, y + height + 5, { align: 'right' });
     
-    // Y-axis min/max
     doc.text(minY.toFixed(1), x - 3, y + height, { align: 'right' });
     doc.text(maxY.toFixed(1), x - 3, y, { align: 'right' });
 }
@@ -2568,6 +2483,87 @@ function drawDonutChart(doc, x, y, radius, percentage, title) {
     doc.setTextColor(0);
 }
 
+function drawCollarBoxPlot(doc, x, y, width, height, title) {
+    const offsets = [];
+    Object.values(collarData).forEach(hole => {
+        if (hole.offset !== undefined && !isNaN(hole.offset)) {
+            offsets.push(hole.offset);
+        }
+    });
+    
+    if (offsets.length === 0) return;
+    
+    offsets.sort((a, b) => a - b);
+    
+    const chartX = x;
+    const chartY = y;
+    const chartWidth = width;
+    const chartHeight = height;
+    
+    doc.setDrawColor(0);
+    doc.rect(chartX, chartY, chartWidth, chartHeight);
+    
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.text(title, chartX + chartWidth / 2, chartY - 2, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    
+    const min = offsets[0];
+    const max = offsets[offsets.length - 1];
+    const maxValue = Math.max(collarTolerance * 2, max * 1.1);
+    const scale = chartHeight / maxValue;
+    
+    const q1Index = Math.floor(offsets.length * 0.25);
+    const q2Index = Math.floor(offsets.length * 0.5);
+    const q3Index = Math.floor(offsets.length * 0.75);
+    
+    const q1 = offsets[q1Index];
+    const q2 = offsets[q2Index];
+    const q3 = offsets[q3Index];
+    
+    const q1Y = chartY + chartHeight - (q1 * scale);
+    const q2Y = chartY + chartHeight - (q2 * scale);
+    const q3Y = chartY + chartHeight - (q3 * scale);
+    const minY = chartY + chartHeight - (min * scale);
+    const maxY = chartY + chartHeight - (max * scale);
+    
+    const boxWidth = chartWidth * 0.3;
+    const centerX = chartX + chartWidth / 2;
+    
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(0);
+    doc.setLineWidth(0.5);
+    doc.rect(centerX - boxWidth/2, q3Y, boxWidth, q1Y - q3Y, 'FD');
+    
+    doc.setLineWidth(1);
+    doc.line(centerX - boxWidth/2, q2Y, centerX + boxWidth/2, q2Y);
+    
+    doc.setLineWidth(0.3);
+    doc.line(centerX, q1Y, centerX, minY);
+    doc.line(centerX, q3Y, centerX, maxY);
+    
+    doc.line(centerX - boxWidth/4, minY, centerX + boxWidth/4, minY);
+    doc.line(centerX - boxWidth/4, maxY, centerX + boxWidth/4, maxY);
+    
+    doc.setDrawColor(255, 0, 0);
+    doc.setLineWidth(0.8);
+    const toleranceY = chartY + chartHeight - (collarTolerance * scale);
+    doc.line(chartX, toleranceY, chartX + chartWidth, toleranceY);
+    
+    doc.setFontSize(8);
+    doc.setTextColor(0);
+    doc.text(`Min: ${min.toFixed(2)}`, chartX + chartWidth + 2, minY);
+    doc.text(`Q1: ${q1.toFixed(2)}`, chartX + chartWidth + 2, q1Y);
+    doc.text(`Med: ${q2.toFixed(2)}`, chartX + chartWidth + 2, q2Y);
+    doc.text(`Q3: ${q3.toFixed(2)}`, chartX + chartWidth + 2, q3Y);
+    doc.text(`Max: ${max.toFixed(2)}`, chartX + chartWidth + 2, maxY);
+    
+    doc.setTextColor(255, 0, 0);
+    doc.text(`Tol: ${collarTolerance.toFixed(2)}`, chartX + chartWidth + 2, toleranceY);
+    
+    doc.setTextColor(0);
+}
+
 function drawBarChart(doc, x, y, width, height, data, labels, tolerance, title) {
     const chartX = x;
     const chartY = y;
@@ -2650,7 +2646,9 @@ function addRawDataTable(doc, data, startX, startY) {
     
     const headers = ['ID', 'Burden', 'Spacing', 'Stemming', 'Length', 'Plan L.', 'Target D.'];
     
+    // Header row with thick border
     doc.setDrawColor(0);
+    doc.setLineWidth(1.0);
     doc.setFillColor(0);
     doc.rect(tableX, tableY, colWidth * headers.length, rowHeight, 'F');
     
@@ -2662,18 +2660,23 @@ function addRawDataTable(doc, data, startX, startY) {
         
         if (i > 0) {
             doc.setDrawColor(0);
+            doc.setLineWidth(1.0);
             doc.line(tableX + (i * colWidth), tableY, tableX + (i * colWidth), tableY + rowHeight);
         }
     });
     
     doc.setTextColor(0);
     
+    // Bottom border of header with thick line
     doc.setDrawColor(0);
+    doc.setLineWidth(1.0);
     doc.line(tableX, tableY + rowHeight, tableX + (colWidth * headers.length), tableY + rowHeight);
     
+    // Left and right borders of header
     doc.line(tableX, tableY, tableX, tableY + rowHeight);
     doc.line(tableX + (colWidth * headers.length), tableY, tableX + (colWidth * headers.length), tableY + rowHeight);
     
+    // Top border of header
     doc.line(tableX, tableY, tableX + (colWidth * headers.length), tableY);
     
     const pageHeight = doc.internal.pageSize.height;
@@ -2685,10 +2688,12 @@ function addRawDataTable(doc, data, startX, startY) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     
+    // Data rows with thinner borders (0.4)
     for (let i = 0; i < maxRows; i++) {
         const rowY = tableY + rowHeight + (i * rowHeight);
         
         doc.setDrawColor(0);
+        doc.setLineWidth(0.4);
         doc.line(tableX, rowY + rowHeight, tableX + (colWidth * headers.length), rowY + rowHeight);
         
         doc.line(tableX, rowY, tableX, rowY + rowHeight);
@@ -2701,6 +2706,7 @@ function addRawDataTable(doc, data, startX, startY) {
         };
         
         doc.text(formatValue(data[i].id), tableX + (colWidth / 2), rowY + (rowHeight / 2) + 3, { align: 'center' });
+        doc.setLineWidth(0.4);
         doc.line(tableX + colWidth, rowY, tableX + colWidth, rowY + rowHeight);
         
         doc.text(formatValue(data[i].burden), tableX + colWidth + (colWidth / 2), rowY + (rowHeight / 2) + 3, { align: 'center' });
@@ -2728,7 +2734,6 @@ function addRawDataTable(doc, data, startX, startY) {
     }
 }
 
-// Function to draw simple fallback icons if images don't load
 function drawFallbackIcon(doc, x, y, width, height, iconType) {
     const centerX = x + width / 2;
     const centerY = y + height / 2;
@@ -2739,21 +2744,18 @@ function drawFallbackIcon(doc, x, y, width, height, iconType) {
     
     switch(iconType) {
         case 'gpsQuality':
-            // Draw a location pin icon
             doc.circle(centerX, centerY - radius/2, radius, 'S');
             doc.setFillColor(100);
             doc.circle(centerX, centerY - radius/2, radius/2, 'F');
             break;
             
         case 'shift':
-            // Draw a sun/moon icon
             doc.circle(centerX, centerY, radius, 'S');
             doc.setFillColor(100);
             doc.circle(centerX + radius/3, centerY - radius/3, radius/2, 'F');
             break;
             
         case 'drill':
-            // Draw a drill icon (triangle with line)
             doc.setFillColor(100);
             doc.triangle(centerX, centerY - radius, 
                         centerX - radius, centerY + radius,
@@ -2761,7 +2763,6 @@ function drawFallbackIcon(doc, x, y, width, height, iconType) {
             break;
             
         case 'operator':
-            // Draw a person icon
             doc.circle(centerX, centerY - radius, radius/2, 'S');
             doc.line(centerX, centerY - radius/2, centerX, centerY + radius);
             doc.line(centerX - radius, centerY, centerX + radius, centerY);
@@ -2769,13 +2770,11 @@ function drawFallbackIcon(doc, x, y, width, height, iconType) {
     }
 }
 
-// Function to add summary table with image on the left - UPDATED WITH FALLBACK
 async function addSummaryTableWithImage(doc, x, y, headers, data, imageName, imageWidth, imageHeight) {
     const tableStartX = x + imageWidth + 5;
     const rowHeight = 10;
     const colWidths = headers.map(() => Math.floor((190 - imageWidth - 5) / headers.length));
     
-    // Map image names to icon types
     const iconTypeMap = {
         'GPS_QUALITY.png': 'gpsQuality',
         'SHIFT.png': 'shift',
@@ -2785,7 +2784,6 @@ async function addSummaryTableWithImage(doc, x, y, headers, data, imageName, ima
     
     const iconType = iconTypeMap[imageName];
     
-    // Try to load and add image on the left using base64
     let imageAdded = false;
     try {
         console.log(`Attempting to add image: ${imageName}`);
@@ -2802,13 +2800,13 @@ async function addSummaryTableWithImage(doc, x, y, headers, data, imageName, ima
         console.log('Error adding image to PDF:', imageName, e);
     }
     
-    // Draw fallback icon if image wasn't added
     if (!imageAdded && iconType) {
         console.log(`Drawing fallback icon for: ${iconType}`);
         drawFallbackIcon(doc, x, y, imageWidth, imageHeight, iconType);
     }
     
-    // Draw header with black background
+    // Header row with thick border (1.0)
+    doc.setLineWidth(1.0);
     doc.setFillColor(0);
     const totalWidth = colWidths.reduce((a, b) => a + b, 0);
     doc.rect(tableStartX, y, totalWidth, rowHeight, 'F');
@@ -2826,45 +2824,291 @@ async function addSummaryTableWithImage(doc, x, y, headers, data, imageName, ima
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(10);
     
-    // Draw data rows
+    // Data rows with thinner borders (0.4)
     data.forEach((row, i) => {
         const rowY = y + rowHeight + (i * rowHeight);
         
-        // Draw cell borders (black lines, no shading)
-        doc.setDrawColor(0);
-        doc.setLineWidth(0.5);
-        doc.rect(tableStartX, rowY, totalWidth, rowHeight);
-        
-        // Draw cell content
         currentX = tableStartX;
         Object.values(row).forEach((value, j) => {
-            // Draw vertical lines between cells
-            if (j > 0) {
-                doc.line(currentX, rowY, currentX, rowY + rowHeight);
-            }
-            
-            const displayValue = typeof value === 'number' ? 
-                (headers[j].includes('%') ? `${value.toFixed(1)}%` : value.toFixed(0)) : 
-                String(value);
-            
-            // Color code compliance percentages
             if (headers[j].includes('Compliance')) {
                 if (value >= 80) {
-                    doc.setTextColor(0, 128, 0);
+                    doc.setFillColor(0, 128, 0);
+                    doc.rect(currentX, rowY, colWidths[j], rowHeight, 'F');
+                    doc.setTextColor(255, 255, 255);
+                    doc.setFont('helvetica', 'bold');
                 } else {
-                    doc.setTextColor(255, 0, 0);
+                    doc.setFillColor(255, 0, 0);
+                    doc.rect(currentX, rowY, colWidths[j], rowHeight, 'F');
+                    doc.setTextColor(255, 255, 255);
+                    doc.setFont('helvetica', 'bold');
                 }
             }
             
+            const displayValue = typeof value === 'number' ? 
+                (headers[j].includes('%') || headers[j].includes('Compliance') ? `${value.toFixed(1)}%` : value.toFixed(0)) : 
+                String(value);
+            
             doc.text(displayValue, currentX + (colWidths[j] / 2), rowY + (rowHeight / 2) + 3, { align: 'center' });
+            
             doc.setTextColor(0);
+            doc.setFont('helvetica', 'normal');
             
             currentX += colWidths[j];
         });
+        
+        // Outer border with thinner line (0.4)
+        doc.setDrawColor(0);
+        doc.setLineWidth(0.4);
+        doc.rect(tableStartX, rowY, totalWidth, rowHeight);
+        
+        // Vertical dividers
+        currentX = tableStartX;
+        for (let j = 1; j < headers.length; j++) {
+            currentX += colWidths[j - 1];
+            doc.line(currentX, rowY, currentX, rowY + rowHeight);
+        }
     });
 }
 
-// downloadPDF function with BASE64 image loading
+function addDrillVarianceTable(doc, x, y, title, data, maxRows = 15) {
+    doc.setFontSize(16);
+    doc.setFont('helvetica', 'bold');
+    doc.text(title, 105, y, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    
+    const rowHeight = 9;
+    const colWidths = [20, 25, 20, 20, 20, 20, 20, 27, 27];
+    const tableX = 10;
+    const tableY = y + 8;
+    
+    const headers = ['Drill', 'Operator', 'Hole ID', 'Target D.', 'Planned D.', 'Sensor D.', 'Dipped D.', 'Var: Tgt vs Sen', 'Var: Tgt vs Dip'];
+    
+    // Header row with thick border (1.0)
+    doc.setDrawColor(0);
+    doc.setLineWidth(1.0);
+    doc.setFillColor(0);
+    const totalWidth = colWidths.reduce((a, b) => a + b, 0);
+    doc.rect(tableX, tableY, totalWidth, rowHeight, 'F');
+    
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(255, 255, 255);
+    let currentX = tableX;
+    headers.forEach((header, i) => {
+        doc.text(header, currentX + (colWidths[i] / 2), tableY + (rowHeight / 2) + 2.5, { align: 'center' });
+        currentX += colWidths[i];
+    });
+    
+    doc.setTextColor(0);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    
+    const displayRows = Math.min(data.length, maxRows);
+    
+    // Data rows with thinner borders (0.4)
+    for (let i = 0; i < displayRows; i++) {
+        const row = data[i];
+        const rowY = tableY + rowHeight + (i * rowHeight);
+        
+        currentX = tableX;
+        const values = [
+            row.drill,
+            row.operator,
+            row.holeID,
+            row.targetDepth,
+            row.plannedDepth,
+            row.sensorDepth,
+            row.dippedDepth,
+            row.varianceTargetSensor,
+            row.varianceTargetDipped
+        ];
+        
+        values.forEach((value, j) => {
+            const isVarianceCol = j >= 7;
+            const numValue = typeof value === 'number' ? value : null;
+            
+            if (isVarianceCol && numValue !== null && Math.abs(numValue) > 0.5) {
+                doc.setTextColor(255, 0, 0);
+                doc.setFont('helvetica', 'bold');
+            } else {
+                doc.setTextColor(0);
+                doc.setFont('helvetica', 'normal');
+            }
+            
+            const displayValue = typeof value === 'number' ? value.toFixed(1) : (value === null || value === '-' ? '-' : String(value));
+            
+            doc.text(displayValue, currentX + (colWidths[j] / 2), rowY + (rowHeight / 2) + 2.5, { align: 'center' });
+            
+            currentX += colWidths[j];
+        });
+        
+        doc.setDrawColor(0);
+        doc.setLineWidth(0.4);
+        doc.rect(tableX, rowY, totalWidth, rowHeight);
+        
+        currentX = tableX;
+        for (let j = 1; j < headers.length; j++) {
+            currentX += colWidths[j - 1];
+            doc.line(currentX, rowY, currentX, rowY + rowHeight);
+        }
+    }
+    
+    if (data.length > maxRows) {
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'italic');
+        doc.setTextColor(0);
+        doc.text(`* Showing ${maxRows} of ${data.length} rows`, tableX, tableY + rowHeight * (displayRows + 1) + 5);
+    }
+    
+    return tableY + rowHeight * (displayRows + 1) + 10;
+}
+
+function addCommentsToPDF(doc) {
+    if (!userComments || userComments.trim() === '') {
+        return;
+    }
+    
+    doc.addPage();
+    
+    doc.setFontSize(18);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Comments & Notes', 105, 20, { align: 'center' });
+    
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = userComments;
+    
+    let yPosition = 35;
+    const pageWidth = doc.internal.pageSize.width;
+    const pageHeight = doc.internal.pageSize.height;
+    const margin = 15;
+    const maxWidth = pageWidth - (margin * 2);
+    
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(15);
+    doc.setTextColor(0);
+    
+    const processNode = (node) => {
+        if (yPosition > pageHeight - 30) {
+            doc.addPage();
+            yPosition = 20;
+        }
+        
+        if (node.nodeType === Node.TEXT_NODE) {
+            const text = node.textContent.trim();
+            if (text) {
+                const lines = doc.splitTextToSize(text, maxWidth);
+                lines.forEach(line => {
+                    if (yPosition > pageHeight - 30) {
+                        doc.addPage();
+                        yPosition = 20;
+                    }
+                    doc.text(line, margin, yPosition);
+                    yPosition += 7;
+                });
+            }
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+            const tagName = node.tagName.toLowerCase();
+            
+            if (tagName === 'br') {
+                yPosition += 7;
+            } else if (tagName === 'p' || tagName === 'div') {
+                yPosition += 3;
+                Array.from(node.childNodes).forEach(processNode);
+                yPosition += 3;
+            } else if (tagName === 'strong' || tagName === 'b') {
+                doc.setFont('helvetica', 'bold');
+                Array.from(node.childNodes).forEach(processNode);
+                doc.setFont('helvetica', 'normal');
+            } else if (tagName === 'em' || tagName === 'i') {
+                doc.setFont('helvetica', 'italic');
+                Array.from(node.childNodes).forEach(processNode);
+                doc.setFont('helvetica', 'normal');
+            } else if (tagName === 'u') {
+                Array.from(node.childNodes).forEach(processNode);
+            } else if (tagName === 'ul') {
+                Array.from(node.childNodes).forEach(child => {
+                    if (child.tagName && child.tagName.toLowerCase() === 'li') {
+                        if (yPosition > pageHeight - 30) {
+                            doc.addPage();
+                            yPosition = 20;
+                        }
+                        doc.text('• ', margin + 5, yPosition);
+                        const text = child.textContent.trim();
+                        const lines = doc.splitTextToSize(text, maxWidth - 10);
+                        lines.forEach((line, index) => {
+                            if (yPosition > pageHeight - 30) {
+                                doc.addPage();
+                                yPosition = 20;
+                            }
+                            doc.text(line, margin + 10, yPosition);
+                            yPosition += 7;
+                        });
+                    }
+                });
+            } else if (tagName === 'ol') {
+                let counter = 1;
+                Array.from(node.childNodes).forEach(child => {
+                    if (child.tagName && child.tagName.toLowerCase() === 'li') {
+                        if (yPosition > pageHeight - 30) {
+                            doc.addPage();
+                            yPosition = 20;
+                        }
+                        doc.text(`${counter}. `, margin + 5, yPosition);
+                        const text = child.textContent.trim();
+                        const lines = doc.splitTextToSize(text, maxWidth - 10);
+                        lines.forEach((line, index) => {
+                            if (yPosition > pageHeight - 30) {
+                                doc.addPage();
+                                yPosition = 20;
+                            }
+                            doc.text(line, margin + 12, yPosition);
+                            yPosition += 7;
+                        });
+                        counter++;
+                    }
+                });
+            } else if (tagName === 'span' || tagName === 'font') {
+                const color = node.style.color;
+                if (color) {
+                    const rgb = color.match(/\d+/g);
+                    if (rgb && rgb.length >= 3) {
+                        doc.setTextColor(parseInt(rgb[0]), parseInt(rgb[1]), parseInt(rgb[2]));
+                    }
+                }
+                
+                const fontSize = node.style.fontSize;
+                if (fontSize) {
+                    const size = parseInt(fontSize);
+                    if (!isNaN(size)) {
+                        doc.setFontSize(size);
+                    }
+                }
+                
+                const fontFamily = node.style.fontFamily;
+                if (fontFamily) {
+                    if (fontFamily.includes('Times') || fontFamily.includes('serif')) {
+                        doc.setFont('times', 'normal');
+                    } else if (fontFamily.includes('Courier')) {
+                        doc.setFont('courier', 'normal');
+                    } else {
+                        doc.setFont('helvetica', 'normal');
+                    }
+                }
+                
+                Array.from(node.childNodes).forEach(processNode);
+                
+                doc.setTextColor(0);
+                doc.setFontSize(12);
+                doc.setFont('helvetica', 'normal');
+            } else {
+                Array.from(node.childNodes).forEach(processNode);
+            }
+        }
+    };
+    
+    Array.from(tempDiv.childNodes).forEach(processNode);
+}
+
 async function downloadPDF() {
     try {
         const { jsPDF } = window.jspdf;
@@ -2955,9 +3199,12 @@ async function downloadPDF() {
                 const complianceText = `Compliance: ${metricData.compliance.toFixed(1)}%`;
                 doc.text(complianceText, startX, textStartY);
                 doc.text(`Measurements: ${metricData.total}`, startX, textStartY + 7);
-                doc.text(`Average: ${metricData.avg.toFixed(1)}`, startX, textStartY + 14);
-                doc.text(`Max: ${metricData.max !== -Infinity ? metricData.max.toFixed(1) : 'N/A'}`, startX, textStartY + 21);
-                doc.text(`Min: ${metricData.min !== Infinity ? metricData.min.toFixed(1) : 'N/A'}`, startX, textStartY + 28);
+                
+                if (title !== "COLLAR COMPLIANCE") {
+                    doc.text(`Average: ${metricData.avg.toFixed(1)}`, startX, textStartY + 14);
+                    doc.text(`Max: ${metricData.max !== -Infinity ? metricData.max.toFixed(1) : 'N/A'}`, startX, textStartY + 21);
+                    doc.text(`Min: ${metricData.min !== Infinity ? metricData.min.toFixed(1) : 'N/A'}`, startX, textStartY + 28);
+                }
                 
                 if (title.includes("LENGTH")) {
                     doc.text(`Overdrill: ${metricData.above}`, startX, textStartY + 35);
@@ -2972,11 +3219,13 @@ async function downloadPDF() {
                     doc.text(`Over stemming: ${metricData.above}`, startX, textStartY + 35);
                     doc.text(`Under stemming: ${metricData.below}`, startX, textStartY + 42);
                 } else if (title === "COLLAR COMPLIANCE") {
-                    doc.text(`Average Offset: ${metricData.avg.toFixed(2)}`, startX, textStartY + 35);
-                    doc.text(`Max Offset: ${metricData.max !== -Infinity ? metricData.max.toFixed(2) : 'N/A'}`, startX, textStartY + 42);
+                    doc.text(`Average Offset: ${metricData.avg.toFixed(2)}`, startX, textStartY + 14);
+                    doc.text(`Max Offset: ${metricData.max !== -Infinity ? metricData.max.toFixed(2) : 'N/A'}`, startX, textStartY + 21);
+                    doc.text(`> 1 <= 2: ${metricData.between1and2}`, startX, textStartY + 28);
+                    doc.text(`> 2: ${metricData.greaterThan2}`, startX, textStartY + 35);
                 }
 
-                if (data.length > 0) {
+                if (data.length > 0 && title !== "COLLAR COMPLIANCE") {
                     const barChartX = startX + textWidth + 25;
                     
                     drawBarChart(
@@ -3001,7 +3250,29 @@ async function downloadPDF() {
                     );
                 }
                 
-                startY += 65;
+                if (title === "COLLAR COMPLIANCE") {
+                    const boxPlotX = startX + textWidth + 25;
+                    
+                    drawCollarBoxPlot(
+                        doc,
+                        boxPlotX,
+                        textStartY - 7,
+                        chartWidth - 25,
+                        chartHeight,
+                        'Collar Offset Distribution'
+                    );
+                    
+                    drawDonutChart(
+                        doc,
+                        startX + textWidth - 10,
+                        textStartY + 18,
+                        22,
+                        metricData.compliance,
+                        title
+                    );
+                }
+                
+                startY += title === "COLLAR COMPLIANCE" ? 75 : 65;
                 doc.setLineWidth(0.8);
                 doc.line(startX, startY - 10, startX + textWidth + chartWidth, startY - 10);
                 startY += sectionGap;
@@ -3040,7 +3311,6 @@ async function downloadPDF() {
         let lengthPlanMetrics = calculateMetricsForPlanLength();
         addMetricSection("LENGTH (vs Plan)", plotData.lengthPlan, plotLabels.lengthPlan, 0, lengthTolerance, lengthPlanMetrics);
         
-        // Add Collar Compliance section
         if (Object.keys(collarData).length > 0) {
             if (startY > 230) {
                 doc.addPage();
@@ -3049,7 +3319,6 @@ async function downloadPDF() {
             
             const collarMetrics = calculateCollarComplianceMetrics();
             
-            // Prepare collar offset data for bar chart
             const collarOffsets = [];
             Object.values(collarData).forEach(hole => {
                 if (hole.offset !== undefined && !isNaN(hole.offset)) {
@@ -3093,7 +3362,6 @@ async function downloadPDF() {
             addRawDataTable(doc, tableData, startX, startY);
         }
 
-        // Add collar plot page if collar data exists
         if (Object.keys(collarData).length > 0) {
             doc.addPage('a4', 'landscape');
             startY = 30;
@@ -3101,25 +3369,21 @@ async function downloadPDF() {
             const pageWidth = doc.internal.pageSize.width;
             const pageHeight = doc.internal.pageSize.height;
             
-            // Draw collar plot
             const plotWidth = pageWidth - 40;
             const plotHeight = pageHeight - 60;
             const plotX = 20;
             const plotY = 40;
             
-            drawCollarPlotOnPDF(doc, plotX, plotY, plotWidth, plotHeight);
+            drawCollarPlotOnPDF(doc, plotX, plotY, plotWidth, plotHeight, importedFileName);
             
-            // Add summary tables on a new page
             doc.addPage('a4', 'portrait');
-            startY = 30;
+            startY = 5;
             
-            doc.setFontSize(16);
+            doc.setFontSize(14);
             doc.setFont('helvetica', 'bold');
-            doc.text('Summary Statistics', 105, startY, { align: 'center' });
-            
+            doc.text(importedFileName, 105, startY + 5, { align: 'center' });
             startY += 15;
             
-            // 1. GPS Quality Table
             const gpsStats = getGPSQualityStats();
             if (gpsStats.length > 0) {
                 const gpsTableData = gpsStats.map(stat => ({
@@ -3131,15 +3395,14 @@ async function downloadPDF() {
                 await addSummaryTableWithImage(doc, 15, startY, ['GPS Quality', 'Total Holes', '%'], 
                     gpsTableData, 'GPS_QUALITY.png', 30, 30);
                 
-                startY += 10 + (gpsTableData.length * 10) + 15;
+                startY += 10 + (gpsTableData.length * 10) + 10;
             }
             
-            // 2. Shift Table
             const shiftStats = getShiftStats();
             if (shiftStats.length > 0) {
-                if (startY > 220) {
+                if (startY > 250) {
                     doc.addPage();
-                    startY = 30;
+                    startY = 15;
                 }
                 
                 const shiftTableData = shiftStats.map(stat => ({
@@ -3152,15 +3415,14 @@ async function downloadPDF() {
                 await addSummaryTableWithImage(doc, 15, startY, ['Shift', 'Total Holes', 'Deviated Holes', '% Compliance'], 
                     shiftTableData, 'SHIFT.png', 30, 30);
                 
-                startY += 10 + (shiftTableData.length * 10) + 15;
+                startY += 10 + (shiftTableData.length * 10) + 10;
             }
             
-            // 3. Drill Table (sorted by compliance)
             const drillStats = getDrillStats();
             if (drillStats.length > 0) {
-                if (startY > 220) {
+                if (startY > 250) {
                     doc.addPage();
-                    startY = 30;
+                    startY = 15;
                 }
                 
                 const drillTableData = drillStats.map(stat => ({
@@ -3173,18 +3435,11 @@ async function downloadPDF() {
                 await addSummaryTableWithImage(doc, 15, startY, ['Drill', 'Total Holes', 'Deviated Holes', '% Compliance'], 
                     drillTableData, 'DRILL.png', 30, 30);
                 
-                startY += 10 + (drillTableData.length * 10) + 15;
+                startY += 10 + (drillTableData.length * 10) + 10;
             }
             
-            // 4. Operator Table (sorted by compliance) - FIXED
             const operatorStats = getOperatorStats();
             if (operatorStats.length > 0) {
-                if (startY > 150) {
-                    doc.addPage();
-                    startY = 30;
-                }
-                
-                // Show first 15 operators per page
                 const operatorsPerPage = 15;
                 const pageOperators = operatorStats.slice(0, operatorsPerPage);
                 
@@ -3196,7 +3451,6 @@ async function downloadPDF() {
                     compliance: stat.compliance
                 }));
                 
-                // Draw image on the left
                 try {
                     const imageData = await loadImageAsBase64('OPERATOR.png');
                     if (imageData) {
@@ -3206,21 +3460,21 @@ async function downloadPDF() {
                     console.log('Could not add OPERATOR image:', e);
                 }
                 
-                // FIXED: Adjust column widths for operator table to fit within page
                 const opTableX = 50;
                 const opTableY = startY;
                 const pageWidth = doc.internal.pageSize.width;
-                const availableWidth = pageWidth - opTableX - 15; // 15mm margin on right
+                const availableWidth = pageWidth - opTableX - 10;
                 const opColWidths = [
-                    availableWidth * 0.25,  // Operator: 25%
-                    availableWidth * 0.20,  // Drill: 20%
-                    availableWidth * 0.20,  // Total Holes: 20%
-                    availableWidth * 0.20,  // Deviated: 20%
-                    availableWidth * 0.15   // Compliance: 15%
+                    availableWidth * 0.25,
+                    availableWidth * 0.20,
+                    availableWidth * 0.20,
+                    availableWidth * 0.20,
+                    availableWidth * 0.15
                 ];
                 const rowHeight = 10;
                 
-                // Draw header
+                // Header row with thick border (1.0)
+                doc.setLineWidth(1.0);
                 doc.setFillColor(0);
                 const totalWidth = opColWidths.reduce((a, b) => a + b, 0);
                 doc.rect(opTableX, opTableY, totalWidth, rowHeight, 'F');
@@ -3239,37 +3493,46 @@ async function downloadPDF() {
                 doc.setFont('helvetica', 'normal');
                 doc.setFontSize(10);
                 
-                // Draw data rows
+                // Data rows with thinner borders (0.4)
                 operatorTableData.forEach((row, i) => {
                     const rowY = opTableY + rowHeight + (i * rowHeight);
                     
-                    // Draw cell borders (black lines, no shading)
-                    doc.setDrawColor(0);
-                    doc.setLineWidth(0.5);
-                    doc.rect(opTableX, rowY, totalWidth, rowHeight);
-                    
                     currentX = opTableX;
                     [row.operator, row.drill, row.total, row.deviated, row.compliance].forEach((value, j) => {
-                        // Draw vertical lines between cells
-                        if (j > 0) {
-                            doc.line(currentX, rowY, currentX, rowY + rowHeight);
+                        if (j === 4) {
+                            if (value >= 80) {
+                                doc.setFillColor(0, 128, 0);
+                                doc.rect(currentX, rowY, opColWidths[j], rowHeight, 'F');
+                                doc.setTextColor(255, 255, 255);
+                                doc.setFont('helvetica', 'bold');
+                            } else {
+                                doc.setFillColor(255, 0, 0);
+                                doc.rect(currentX, rowY, opColWidths[j], rowHeight, 'F');
+                                doc.setTextColor(255, 255, 255);
+                                doc.setFont('helvetica', 'bold');
+                            }
                         }
                         
                         const displayValue = j === 4 ? `${value.toFixed(1)}%` : 
                                            (typeof value === 'number' ? value.toFixed(0) : String(value));
                         
-                        if (j === 4) {
-                            if (value >= 80) {
-                                doc.setTextColor(0, 128, 0);
-                            } else {
-                                doc.setTextColor(255, 0, 0);
-                            }
-                        }
-                        
                         doc.text(displayValue, currentX + (opColWidths[j] / 2), rowY + (rowHeight / 2) + 3, { align: 'center' });
+                        
                         doc.setTextColor(0);
+                        doc.setFont('helvetica', 'normal');
+                        
                         currentX += opColWidths[j];
                     });
+                    
+                    doc.setDrawColor(0);
+                    doc.setLineWidth(0.4);
+                    doc.rect(opTableX, rowY, totalWidth, rowHeight);
+                    
+                    currentX = opTableX;
+                    for (let j = 1; j < opHeaders.length; j++) {
+                        currentX += opColWidths[j - 1];
+                        doc.line(currentX, rowY, currentX, rowY + rowHeight);
+                    }
                 });
                 
                 if (operatorStats.length > operatorsPerPage) {
@@ -3279,7 +3542,25 @@ async function downloadPDF() {
                         opTableY + rowHeight * (operatorsPerPage + 1) + 5);
                 }
             }
+            
+            const underdrillData = getUnderdrillData();
+            if (underdrillData.length > 0) {
+                doc.addPage();
+                startY = 20;
+                startY = addDrillVarianceTable(doc, 10, startY, 'Underdrill Analysis', underdrillData);
+            }
+            
+            const overdrillData = getOverdrillData();
+            if (overdrillData.length > 0) {
+                if (startY > 200 || underdrillData.length === 0) {
+                    doc.addPage();
+                    startY = 20;
+                }
+                startY = addDrillVarianceTable(doc, 10, startY, 'Overdrill Analysis', overdrillData);
+            }
         }
+
+        addCommentsToPDF(doc);
 
         addFooter(doc);
         
@@ -3290,3 +3571,4 @@ async function downloadPDF() {
         alert("There was an error generating the PDF. Please check the console for details.");
     }
 }
+
