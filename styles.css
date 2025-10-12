@@ -328,7 +328,7 @@ button {
 }
 
 #fileInputLabel, #targetDepthInputLabel, #loadProgressLabel, #saveProgressButton, #saveAsButton, #exportButton, #insightsButton, #toggleIdsButton, #toggleLengthsButton, #fitViewButton, #downloadPDFBtn,
-#increasePointSizeButton, #decreasePointSizeButton, #labelUpButton, #labelDownButton, #labelLeftButton, #labelRightButton, #benchmarkButton, #themeButton {
+#increasePointSizeButton, #decreasePointSizeButton, #labelUpButton, #labelDownButton, #labelLeftButton, #labelRightButton, #benchmarkButton, #themeButton, #commentsButton {
     background: white;
     border: none;
     border-radius: 8px;
@@ -353,20 +353,20 @@ button {
 }
 
 #fileInputLabel:hover, #targetDepthInputLabel:hover, #loadProgressLabel:hover, #exportButton:hover, #toggleIdsButton:hover, 
-#toggleLengthsButton:hover, #fitViewButton:hover, #saveAsButton:hover, #benchmarkButton:hover, #themeButton:hover {
+#toggleLengthsButton:hover, #fitViewButton:hover, #saveAsButton:hover, #benchmarkButton:hover, #themeButton:hover, #commentsButton:hover {
     background-color: #f0f0f0;
     transform: translateY(-2px);
     box-shadow: 0 4px 8px rgba(0,0,0,0.1);
 }
 
 #fileInputLabel:active, #targetDepthInputLabel:active, #loadProgressLabel:active, #exportButton:active, #toggleIdsButton:active, 
-#toggleLengthsButton:active, #fitViewButton:active, #saveAsButton:active, #benchmarkButton:active, #themeButton:active {
+#toggleLengthsButton:active, #fitViewButton:active, #saveAsButton:active, #benchmarkButton:active, #themeButton:active, #commentsButton:active {
     transform: translateY(0);
     box-shadow: 0 1px 3px rgba(0,0,0,0.1);
 }
 
 #fileInputLabel i, #targetDepthInputLabel i, #loadProgressLabel i, #saveProgressButton i, #saveAsButton i, #exportButton i, #insightsButton i, 
-#toggleIdsButton i, #toggleLengthsButton i, #fitViewButton i, #benchmarkButton i, #themeButton i {
+#toggleIdsButton i, #toggleLengthsButton i, #fitViewButton i, #benchmarkButton i, #themeButton i, #commentsButton i {
     margin: 0;
 }
 
@@ -417,6 +417,19 @@ button {
 
 #targetDepthInputLabel:hover {
     background: linear-gradient(145deg, #ffd591, #ffc53d);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+/* NEW: Comments Button Styling */
+#commentsButton {
+    background: linear-gradient(145deg, #fff3e0, #ffb74d);
+    color: #e65100;
+    cursor: pointer !important;
+}
+
+#commentsButton:hover {
+    background: linear-gradient(145deg, #ffb74d, #ff9800);
     transform: translateY(-2px);
     box-shadow: 0 4px 8px rgba(0,0,0,0.1);
 }
@@ -673,7 +686,7 @@ button {
     }
 
     #fileInputLabel, #targetDepthInputLabel, #loadProgressLabel, #saveProgressButton, #saveAsButton, #exportButton, #insightsButton, #toggleIdsButton, #toggleLengthsButton, #fitViewButton, #downloadPDFBtn,
-    #increasePointSizeButton, #decreasePointSizeButton, #labelUpButton, #labelDownButton, #labelLeftButton, #labelRightButton, #benchmarkButton, #themeButton {
+    #increasePointSizeButton, #decreasePointSizeButton, #labelUpButton, #labelDownButton, #labelLeftButton, #labelRightButton, #benchmarkButton, #themeButton, #commentsButton {
         width: 38px;
         height: 38px;
         min-width: 44px;
@@ -721,7 +734,7 @@ button {
     }
     
     #fileInputLabel, #targetDepthInputLabel, #loadProgressLabel, #saveProgressButton, #saveAsButton, #exportButton, #insightsButton, #toggleIdsButton, #toggleLengthsButton, #fitViewButton, #downloadPDFBtn,
-    #increasePointSizeButton, #decreasePointSizeButton, #labelUpButton, #labelDownButton, #labelLeftButton, #labelRightButton, #benchmarkButton, #themeButton {
+    #increasePointSizeButton, #decreasePointSizeButton, #labelUpButton, #labelDownButton, #labelLeftButton, #labelRightButton, #benchmarkButton, #themeButton, #commentsButton {
         width: 36px;
         height: 36px;
         font-size: 1em;
@@ -1474,6 +1487,160 @@ body.keypad-open {
     #previewTable th,
     #previewTable td {
         padding: 6px;
+    }
+}
+
+/* Comments Editor Styles */
+.comments-editor {
+    flex: 1;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    padding: 20px;
+    font-family: Arial, sans-serif;
+    font-size: 14pt;
+    line-height: 1.6;
+    overflow-y: auto;
+    background: white;
+    min-height: 500px;
+    max-height: calc(85vh - 200px);
+}
+
+.comments-editor:focus {
+    outline: none;
+    border-color: #1a2980;
+    box-shadow: 0 0 0 2px rgba(26, 41, 128, 0.1);
+}
+
+/* Editor Toolbar Styles */
+.editor-toolbar {
+    display: flex;
+    gap: 8px;
+    padding: 10px;
+    background: #f5f5f5;
+    border-radius: 4px;
+    margin-bottom: 15px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.toolbar-select {
+    padding: 6px 10px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background: white;
+    font-size: 14px;
+    cursor: pointer;
+    min-height: 32px;
+}
+
+.toolbar-select:focus {
+    outline: none;
+    border-color: #1a2980;
+}
+
+.toolbar-color {
+    width: 40px;
+    height: 32px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.toolbar-btn {
+    padding: 6px 12px;
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+    min-width: 32px;
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+}
+
+.toolbar-btn:hover {
+    background: #e8e8e8;
+    border-color: #1a2980;
+}
+
+.toolbar-btn:active {
+    background: #d0d0d0;
+}
+
+.toolbar-separator {
+    width: 1px;
+    height: 24px;
+    background: #ddd;
+    margin: 0 4px;
+}
+
+/* Comments Dialog Specific Styles */
+#commentsDialogContent {
+    width: 90vw !important;
+    max-width: 1200px !important;
+    height: 85vh !important;
+    max-height: 90vh;
+}
+
+#commentsDialog .modal-body {
+    display: flex;
+    flex-direction: column;
+}
+
+/* Mobile Responsiveness for Comments Editor */
+@media (max-width: 768px) {
+    #commentsDialogContent {
+        width: 95vw !important;
+        height: 80vh;
+    }
+    
+    .editor-toolbar {
+        gap: 5px;
+        padding: 8px;
+    }
+    
+    .toolbar-select {
+        font-size: 12px;
+        padding: 5px 8px;
+    }
+    
+    .toolbar-btn {
+        min-width: 28px;
+        min-height: 28px;
+        padding: 4px 8px;
+        font-size: 12px;
+    }
+    
+    .toolbar-color {
+        width: 32px;
+        height: 28px;
+    }
+    
+    .comments-editor {
+        min-height: 300px;
+        max-height: 350px;
+        font-size: 13pt;
+    }
+}
+
+@media (max-width: 480px) {
+    .editor-toolbar {
+        gap: 3px;
+        padding: 6px;
+    }
+    
+    .toolbar-btn {
+        min-width: 26px;
+        min-height: 26px;
+        padding: 3px 6px;
+    }
+    
+    .comments-editor {
+        font-size: 12pt;
+        padding: 10px;
     }
 }
 
