@@ -121,9 +121,9 @@
                 <i class="fas fa-lightbulb"></i>
             </button>
             
-            <!-- NEW: Collar Plot Button -->
-            <button id="collarPlotButton" title="Collar Plot">
-                <i class="fas fa-chart-scatter"></i>
+            <!-- NEW: Comments Button (Replaces Collar Plot) -->
+            <button id="commentsButton" title="Comments">
+                <i class="fas fa-comment-alt"></i>
             </button>
             
             <button id="downloadPDFBtn" title="Download PDF">
@@ -215,6 +215,10 @@
                     <label for="dialogLengthToleranceInput">Length Tolerance:</label>
                     <input type="number" id="dialogLengthToleranceInput" step="0.1" value="0.5" />
                 </div>
+                <div class="input-group">
+                    <label for="dialogCollarToleranceInput">Collar Tolerance:</label>
+                    <input type="number" id="dialogCollarToleranceInput" step="0.1" value="0.3" />
+                </div>
             </div>
             <div class="modal-footer">
                 <button id="applyBenchmarkButton">Apply</button>
@@ -233,7 +237,7 @@
             <div class="modal-body">
                 <div class="input-group" style="margin-bottom: 20px;">
                     <label for="headerRowInput" style="width: auto; margin-right: 10px;">Header Row Number:</label>
-                    <input type="number" id="headerRowInput" min="1" value="1" style="width: 100px;" />
+                    <input type="number" id="headerRowInput" min="1" value="7" style="width: 100px;" />
                     <span style="margin-left: 10px; color: #666; font-size: 14px;">
                         (Row 1 is the first row in the preview)
                     </span>
@@ -267,20 +271,53 @@
         </div>
     </div>
     
-    <!-- NEW: Collar Plot Dialog -->
-    <div id="collarPlotDialog" class="modal">
-        <div class="modal-content" id="collarPlotDialogContent" style="width: 90vw; max-width: 1200px; height: 85vh;">
+    <!-- NEW: Comments Dialog -->
+    <div id="commentsDialog" class="modal">
+        <div class="modal-content" id="commentsDialogContent" style="width: 90vw; max-width: 1200px; height: 85vh;">
             <div class="modal-header">
-                <h2>Collar Plot - Plan vs Actual Coordinates</h2>
-                <span class="close" id="closeCollarPlot">&times;</span>
+                <h2>Comments & Notes</h2>
+                <span class="close" id="closeComments">&times;</span>
             </div>
-            <div class="modal-body" style="height: calc(100% - 120px); padding: 20px;">
-                <div style="width: 100%; height: 100%; position: relative;">
-                    <canvas id="collarPlotChart"></canvas>
+            <div class="modal-body" style="height: calc(100% - 120px); padding: 20px; display: flex; flex-direction: column;">
+                <!-- Editor Toolbar -->
+                <div class="editor-toolbar">
+                    <select id="fontFamily" class="toolbar-select">
+                        <option value="Arial">Arial</option>
+                        <option value="Times New Roman">Times New Roman</option>
+                        <option value="Courier New">Courier New</option>
+                        <option value="Georgia">Georgia</option>
+                        <option value="Verdana">Verdana</option>
+                    </select>
+                    
+                    <select id="fontSize" class="toolbar-select">
+                        <option value="12">12pt</option>
+                        <option value="14" selected>14pt</option>
+                        <option value="16">16pt</option>
+                        <option value="18">18pt</option>
+                        <option value="20">20pt</option>
+                        <option value="24">24pt</option>
+                    </select>
+                    
+                    <input type="color" id="fontColor" class="toolbar-color" value="#000000" title="Font Color">
+                    
+                    <button id="boldBtn" class="toolbar-btn" title="Bold"><i class="fas fa-bold"></i></button>
+                    <button id="italicBtn" class="toolbar-btn" title="Italic"><i class="fas fa-italic"></i></button>
+                    <button id="underlineBtn" class="toolbar-btn" title="Underline"><i class="fas fa-underline"></i></button>
+                    
+                    <div class="toolbar-separator"></div>
+                    
+                    <button id="bulletBtn" class="toolbar-btn" title="Bullet List"><i class="fas fa-list-ul"></i></button>
+                    <button id="numberBtn" class="toolbar-btn" title="Numbered List"><i class="fas fa-list-ol"></i></button>
                 </div>
+                
+                <!-- Editor Area -->
+                <div id="commentsEditor" class="comments-editor" contenteditable="true"></div>
             </div>
             <div class="modal-footer">
-                <button id="closeCollarPlotButton" class="secondary-button">
+                <button id="saveCommentsButton" class="primary-button">
+                    <i class="fas fa-save"></i> Save Comments
+                </button>
+                <button id="closeCommentsButton" class="secondary-button">
                     <i class="fas fa-times"></i> Close
                 </button>
             </div>
