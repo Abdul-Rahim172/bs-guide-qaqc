@@ -1974,39 +1974,45 @@ function downloadFallback(blob, filename) {
     document.body.appendChild(downloadLink);
     downloadLink.click();
     document.body.removeChild(downloadLink);
+    
+    setTimeout(() => {
+        URL.revokeObjectURL(downloadLink.href);
+    }, 100);
 }
 
 async function saveProgress() {
+    console.log('Save Progress clicked'); // Debug log
+    
     if (Object.keys(storedValues).length === 0 && !jsonData) {
         showToast("No data to save. Please import data or add values first.");
         return;
     }
     
-    updateAllTextBoxValues();
-    
-    await saveToIndexedDB('userComments', userComments);
-    
-    const progressData = createProgressDataObject();
-    
-    const jsonString = JSON.stringify(progressData);
-    
-    const blob = new Blob([jsonString], {type: 'application/json'});
-    
     try {
+        updateAllTextBoxValues();
+        
+        await saveToIndexedDB('userComments', userComments);
+        
+        const progressData = createProgressDataObject();
+        const jsonString = JSON.stringify(progressData);
+        const blob = new Blob([jsonString], {type: 'application/json'});
+        
+        // Try to use existing file handle
         if (currentFileHandle) {
             try {
                 const writable = await currentFileHandle.createWritable();
                 await writable.write(blob);
                 await writable.close();
                 
-                showToast("File updated successfully!");
+                showToast("File saved successfully!");
                 return;
             } catch (err) {
-                console.error("Error saving to existing file:", err);
+                console.log("Error saving to existing file:", err);
                 currentFileHandle = null;
             }
         }
         
+        // If no file handle or error, call save as
         await saveAsProgress();
         
     } catch (err) {
@@ -2016,46 +2022,65 @@ async function saveProgress() {
 }
 
 async function saveAsProgress() {
+    console.log('Save As clicked'); // Debug log
+    
     if (Object.keys(storedValues).length === 0 && !jsonData) {
         showToast("No data to save. Please import data or add values first.");
         return;
     }
     
-    updateAllTextBoxValues();
-    
-    await saveToIndexedDB('userComments', userComments);
-    
-    const progressData = createProgressDataObject();
-    
-    const jsonString = JSON.stringify(progressData);
-    
-    const blob = new Blob([jsonString], {type: 'application/json'});
-    
     try {
+        updateAllTextBoxValues();
+        
+        await saveToIndexedDB('userComments', userComments);
+        
+        const progressData = createProgressDataObject();
+        const jsonString = JSON.stringify(progressData);
+        const blob = new Blob([jsonString], {type: 'application/json'});
+        
+        const filename = `${importedFileName || 'QAQC'}.rah`;
+        
+        // Check if File System Access API is supported
         if ('showSaveFilePicker' in window) {
-            const fileHandle = await window.showSaveFilePicker({
-                suggestedName: `${importedFileName || 'QAQC'}.rah`,
-                types: [{
-                    description: 'QAQC Progress File',
-                    accept: {'application/json': ['.rah']}
-                }]
-            });
-            
-            currentFileHandle = fileHandle;
-            
-            const writable = await fileHandle.createWritable();
-            await writable.write(blob);
-            await writable.close();
-            
-            showToast("Progress saved successfully!");
+            try {
+                const fileHandle = await window.showSaveFilePicker({
+                    suggestedName: filename,
+                    types: [{
+                        description: 'QAQC Progress File',
+                        accept: {'application/json': ['.rah']}
+                    }]
+                });
+                
+                currentFileHandle = fileHandle;
+                
+                const writable = await fileHandle.createWritable();
+                await writable.write(blob);
+                await writable.close();
+                
+                showToast("Progress saved successfully!");
+            } catch (err) {
+                if (err.name === 'AbortError') {
+                    console.log('User cancelled save dialog');
+                    return;
+                }
+                console.log("Error with showSaveFilePicker:", err);
+                // Fallback to download
+                downloadFallback(blob, filename);
+                showToast("File saved to Downloads folder");
+            }
         } else {
-            downloadFallback(blob, `${importedFileName || 'QAQC'}.rah`);
-            showToast("Progress saved to Downloads folder.");
+            // Browser doesn't support File System Access API, use download
+            downloadFallback(blob, filename);
+            showToast("File saved to Downloads folder");
         }
     } catch (err) {
         console.error("Error saving file:", err);
-        downloadFallback(blob, `${importedFileName || 'QAQC'}.rah`);
-        showToast("Progress saved to Downloads folder.");
+        const filename = `${importedFileName || 'QAQC'}.rah`;
+        const progressData = createProgressDataObject();
+        const jsonString = JSON.stringify(progressData);
+        const blob = new Blob([jsonString], {type: 'application/json'});
+        downloadFallback(blob, filename);
+        showToast("File saved to Downloads folder");
     }
 }
 
