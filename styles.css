@@ -238,41 +238,46 @@ button {
     touch-action: manipulation;
 }
 
-/* Top Controls */
+/* CRITICAL: Top Controls - Force Single Row on ALL Devices */
 .top-controls {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
-    display: flex;
-    flex-wrap: nowrap;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    flex-direction: row !important;
     justify-content: space-between;
     align-items: center;
-    padding: 10px 20px;
+    padding: 8px 15px;
     background-color: rgba(255, 255, 255, 0.92);
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
     z-index: 100;
     backdrop-filter: blur(5px);
-    gap: 5px;
-    overflow-x: auto;
-    padding-top: max(10px, env(safe-area-inset-top));
-    padding-left: max(20px, env(safe-area-inset-left));
-    padding-right: max(20px, env(safe-area-inset-right));
+    gap: 8px;
+    overflow: hidden;
+    height: 50px;
+    box-sizing: border-box;
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-left: max(15px, env(safe-area-inset-left));
+    padding-right: max(15px, env(safe-area-inset-right));
 }
 
-/* App Title Styles */
+/* App Title - Compact for Single Row */
 .app-title {
     display: flex;
     align-items: center;
-    padding-right: 20px;
+    padding-right: 10px;
+    flex-shrink: 0;
+    min-width: 120px;
 }
 
 .app-logo {
-    margin-right: 15px;
+    margin-right: 8px;
 }
 
 .app-logo img {
-    height: 40px;
+    height: 32px;
     width: auto;
     border-radius: 6px;
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
@@ -280,9 +285,9 @@ button {
 
 .app-title h1 {
     margin: 0;
-    font-size: 28px;
+    font-size: 22px;
     font-weight: 700;
-    letter-spacing: 2px;
+    letter-spacing: 1px;
     position: relative;
     color: transparent;
     background: linear-gradient(to right, var(--main-bg-start), var(--main-bg-end));
@@ -291,6 +296,7 @@ button {
     text-shadow: 0px 2px 4px rgba(0, 0, 0, 0.2);
     font-family: 'Algerian', 'Copperplate Gothic', 'Copperplate', serif;
     text-transform: uppercase;
+    white-space: nowrap;
 }
 
 .app-title h1::after {
@@ -305,68 +311,77 @@ button {
     box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 }
 
-/* Buttons Section */
+/* CRITICAL: Buttons Section - Force Single Row with Horizontal Scroll */
 .buttons-section {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 5px;
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    gap: 3px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    flex: 1 !important;
+    justify-content: flex-end !important;
+    padding: 2px !important;
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* IE and Edge */
 }
 
-@media (max-width: 1400px) {
-    .top-controls {
-        justify-content: space-between;
-    }
-    
-    .buttons-section {
-        flex-wrap: wrap;
-    }
+.buttons-section::-webkit-scrollbar {
+    display: none; /* Chrome, Safari, Opera */
 }
 
 #fileInput, #targetDepthInput, #loadProgressInput {
     display: none;
 }
 
-#fileInputLabel, #targetDepthInputLabel, #loadProgressLabel, #saveProgressButton, #saveAsButton, #exportButton, #insightsButton, #toggleIdsButton, #toggleLengthsButton, #fitViewButton, #downloadPDFBtn,
-#increasePointSizeButton, #decreasePointSizeButton, #labelUpButton, #labelDownButton, #labelLeftButton, #labelRightButton, #benchmarkButton, #themeButton, #commentsButton {
+/* Compact Button Sizing for Single Row */
+#fileInputLabel, #targetDepthInputLabel, #loadProgressLabel, #saveProgressButton, #saveAsButton, 
+#exportButton, #insightsButton, #toggleIdsButton, #toggleLengthsButton, #fitViewButton, 
+#downloadPDFBtn, #increasePointSizeButton, #decreasePointSizeButton, #labelUpButton, 
+#labelDownButton, #labelLeftButton, #labelRightButton, #benchmarkButton, #themeButton, #commentsButton {
     background: white;
     border: none;
-    border-radius: 8px;
-    padding: 8px;
+    border-radius: 6px;
+    padding: 4px;
     box-shadow: 0 2px 6px rgba(0,0,0,0.1);
     cursor: pointer;
-    font-size: 1.2em;
+    font-size: 1em;
     color: #444;
     display: flex;
     justify-content: center;
     align-items: center;
-    width: 40px;
-    height: 40px;
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
     text-align: center;
     transition: all 0.2s ease;
     box-sizing: border-box;
-    margin: 0 2px;
-    min-height: 44px;
-    min-width: 44px;
+    margin: 0 1px;
+    flex-shrink: 0;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
 }
 
-#fileInputLabel:hover, #targetDepthInputLabel:hover, #loadProgressLabel:hover, #exportButton:hover, #toggleIdsButton:hover, 
-#toggleLengthsButton:hover, #fitViewButton:hover, #saveAsButton:hover, #benchmarkButton:hover, #themeButton:hover, #commentsButton:hover {
+#fileInputLabel:hover, #targetDepthInputLabel:hover, #loadProgressLabel:hover, #exportButton:hover, 
+#toggleIdsButton:hover, #toggleLengthsButton:hover, #fitViewButton:hover, #saveAsButton:hover, 
+#benchmarkButton:hover, #themeButton:hover, #commentsButton:hover {
     background-color: #f0f0f0;
     transform: translateY(-2px);
     box-shadow: 0 4px 8px rgba(0,0,0,0.1);
 }
 
-#fileInputLabel:active, #targetDepthInputLabel:active, #loadProgressLabel:active, #exportButton:active, #toggleIdsButton:active, 
-#toggleLengthsButton:active, #fitViewButton:active, #saveAsButton:active, #benchmarkButton:active, #themeButton:active, #commentsButton:active {
+#fileInputLabel:active, #targetDepthInputLabel:active, #loadProgressLabel:active, #exportButton:active, 
+#toggleIdsButton:active, #toggleLengthsButton:active, #fitViewButton:active, #saveAsButton:active, 
+#benchmarkButton:active, #themeButton:active, #commentsButton:active {
     transform: translateY(0);
     box-shadow: 0 1px 3px rgba(0,0,0,0.1);
 }
 
-#fileInputLabel i, #targetDepthInputLabel i, #loadProgressLabel i, #saveProgressButton i, #saveAsButton i, #exportButton i, #insightsButton i, 
-#toggleIdsButton i, #toggleLengthsButton i, #fitViewButton i, #benchmarkButton i, #themeButton i, #commentsButton i {
+#fileInputLabel i, #targetDepthInputLabel i, #loadProgressLabel i, #saveProgressButton i, 
+#saveAsButton i, #exportButton i, #insightsButton i, #toggleIdsButton i, #toggleLengthsButton i, 
+#fitViewButton i, #benchmarkButton i, #themeButton i, #commentsButton i {
     margin: 0;
 }
 
@@ -409,7 +424,6 @@ button {
     box-shadow: 0 4px 8px rgba(0,0,0,0.1);
 }
 
-/* NEW: Target Depth Import Button Styling */
 #targetDepthInputLabel {
     background: linear-gradient(145deg, #fff7e6, #ffd591);
     color: #d48806;
@@ -421,7 +435,6 @@ button {
     box-shadow: 0 4px 8px rgba(0,0,0,0.1);
 }
 
-/* NEW: Comments Button Styling */
 #commentsButton {
     background: linear-gradient(145deg, #fff3e0, #ffb74d);
     color: #e65100;
@@ -434,6 +447,47 @@ button {
     box-shadow: 0 4px 8px rgba(0,0,0,0.1);
 }
 
+#downloadPDFBtn {
+    background: linear-gradient(145deg, #fff1f0, #ffa39e);
+    color: #cf1322;
+}
+
+#downloadPDFBtn:hover {
+    background: linear-gradient(145deg, #ffa39e, #ff7875);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+#benchmarkButton {
+    background: linear-gradient(145deg, #5cdbd3, #1890ff);
+    color: white;
+}
+
+#themeButton {
+    background: linear-gradient(145deg, var(--button-gradient-1), var(--button-gradient-2));
+    color: var(--button-text);
+}
+
+#increasePointSizeButton:hover, #decreasePointSizeButton:hover,
+#labelUpButton:hover, #labelDownButton:hover, #labelLeftButton:hover, #labelRightButton:hover {
+    background-color: #f0f0f0;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+#increasePointSizeButton {
+    color: #389e0d;
+}
+
+#decreasePointSizeButton {
+    color: #cf1322;
+}
+
+#labelUpButton, #labelDownButton, #labelLeftButton, #labelRightButton {
+    color: #1890ff;
+}
+
+/* Adjust Container to Account for Single Row Header */
 .container {
     text-align: center;
     background: var(--container-bg);
@@ -441,14 +495,14 @@ button {
     border-radius: 12px;
     box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
     width: 96vw;
-    height: 88vh;
+    height: calc(100vh - 70px);
     max-width: 1400px;
     position: relative;
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    margin: 75px auto 10px;
+    margin: 60px auto 10px;
     backdrop-filter: blur(5px);
     margin-bottom: max(10px, env(safe-area-inset-bottom));
 }
@@ -607,92 +661,49 @@ button {
     gap: 5px;
 }
 
-#increasePointSizeButton, #decreasePointSizeButton,
-#labelUpButton, #labelDownButton, #labelLeftButton, #labelRightButton {
-    background: white;
-    border: none;
-    border-radius: 8px;
-    padding: 8px;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
-    cursor: pointer;
-    font-size: 1.2em;
-    color: #444;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    width: 40px;
-    height: 40px;
-    text-align: center;
-    transition: all 0.2s ease;
-    min-height: 44px;
-    min-width: 44px;
-    touch-action: manipulation;
-}
-
-#increasePointSizeButton:hover, #decreasePointSizeButton:hover,
-#labelUpButton:hover, #labelDownButton:hover, #labelLeftButton:hover, #labelRightButton:hover {
-    background-color: #f0f0f0;
-    transform: translateY(-2px);
-    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-}
-
-#increasePointSizeButton {
-    color: #389e0d;
-}
-
-#decreasePointSizeButton {
-    color: #cf1322;
-}
-
-#labelUpButton, #labelDownButton, #labelLeftButton, #labelRightButton {
-    color: #1890ff;
-}
-
-/* Responsive media query */
+/* Responsive Breakpoints - Maintain Single Row */
 @media (max-width: 768px) {
     .top-controls {
-        flex-direction: column;
-        padding: 5px;
-        padding-top: max(5px, env(safe-area-inset-top));
+        padding: 6px 10px;
+        height: 46px;
+        gap: 5px;
     }
 
     .app-title {
-        padding: 10px 0;
-        width: 100%;
-        justify-content: center;
+        padding-right: 5px;
+        min-width: 100px;
     }
 
     .app-title h1 {
-        font-size: 24px;
+        font-size: 18px;
     }
     
     .app-logo img {
-        height: 35px;
+        height: 28px;
     }
 
     .buttons-section {
-        width: 100%;
-        justify-content: center;
-        margin-top: 5px;
-        gap: 3px;
+        gap: 2px !important;
+    }
+
+    #fileInputLabel, #targetDepthInputLabel, #loadProgressLabel, #saveProgressButton, #saveAsButton, 
+    #exportButton, #insightsButton, #toggleIdsButton, #toggleLengthsButton, #fitViewButton, 
+    #downloadPDFBtn, #increasePointSizeButton, #decreasePointSizeButton, #labelUpButton, 
+    #labelDownButton, #labelLeftButton, #labelRightButton, #benchmarkButton, #themeButton, #commentsButton {
+        width: 30px;
+        height: 30px;
+        min-width: 30px;
+        min-height: 30px;
+        font-size: 0.95em;
+        margin: 0;
+        padding: 3px;
     }
 
     .container {
         width: 95vw;
-        height: 85vh;
-        margin-top: 140px;
-        margin-bottom: max(10px, env(safe-area-inset-bottom));
+        height: calc(100vh - 60px);
+        margin-top: 52px;
         padding: 10px;
-    }
-
-    #fileInputLabel, #targetDepthInputLabel, #loadProgressLabel, #saveProgressButton, #saveAsButton, #exportButton, #insightsButton, #toggleIdsButton, #toggleLengthsButton, #fitViewButton, #downloadPDFBtn,
-    #increasePointSizeButton, #decreasePointSizeButton, #labelUpButton, #labelDownButton, #labelLeftButton, #labelRightButton, #benchmarkButton, #themeButton, #commentsButton {
-        width: 38px;
-        height: 38px;
-        min-width: 44px;
-        min-height: 44px;
-        font-size: 1.1em;
-        margin: 0 1px;
     }
 
     .text-box {
@@ -724,57 +735,61 @@ button {
 }
 
 @media (max-width: 480px) {
+    .top-controls {
+        padding: 5px 8px;
+        height: 44px;
+        gap: 3px;
+    }
+    
+    .app-title {
+        min-width: 85px;
+    }
+    
     .app-title h1 {
-        font-size: 20px;
-        letter-spacing: 1px;
+        font-size: 16px;
+        letter-spacing: 0.5px;
+    }
+    
+    .app-logo img {
+        height: 24px;
     }
     
     .buttons-section {
-        gap: 2px;
+        gap: 1px !important;
     }
     
-    #fileInputLabel, #targetDepthInputLabel, #loadProgressLabel, #saveProgressButton, #saveAsButton, #exportButton, #insightsButton, #toggleIdsButton, #toggleLengthsButton, #fitViewButton, #downloadPDFBtn,
-    #increasePointSizeButton, #decreasePointSizeButton, #labelUpButton, #labelDownButton, #labelLeftButton, #labelRightButton, #benchmarkButton, #themeButton, #commentsButton {
-        width: 36px;
-        height: 36px;
-        font-size: 1em;
+    #fileInputLabel, #targetDepthInputLabel, #loadProgressLabel, #saveProgressButton, #saveAsButton, 
+    #exportButton, #insightsButton, #toggleIdsButton, #toggleLengthsButton, #fitViewButton, 
+    #downloadPDFBtn, #increasePointSizeButton, #decreasePointSizeButton, #labelUpButton, 
+    #labelDownButton, #labelLeftButton, #labelRightButton, #benchmarkButton, #themeButton, #commentsButton {
+        width: 28px;
+        height: 28px;
+        min-width: 28px;
+        min-height: 28px;
+        font-size: 0.85em;
+        padding: 2px;
     }
     
     .container {
-        margin-top: 160px;
+        margin-top: 50px;
+        height: calc(100vh - 56px);
     }
 }
 
 @media (max-height: 600px) and (orientation: landscape) {
     .top-controls {
-        flex-direction: row;
-        flex-wrap: wrap;
-        padding: 5px 10px;
-    }
-    
-    .app-title {
-        padding: 5px 10px 5px 0;
+        height: 42px;
+        padding: 4px 10px;
     }
     
     .app-title h1 {
-        font-size: 20px;
+        font-size: 16px;
     }
     
     .container {
-        margin-top: 80px;
-        height: calc(100vh - 90px);
+        margin-top: 48px;
+        height: calc(100vh - 54px);
     }
-}
-
-#downloadPDFBtn {
-    background: linear-gradient(145deg, #fff1f0, #ffa39e);
-    color: #cf1322;
-}
-
-#downloadPDFBtn:hover {
-    background: linear-gradient(145deg, #ffa39e, #ff7875);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
 }
 
 .toast-message {
@@ -957,16 +972,6 @@ button {
     background-color: #e0e0e0;
 }
 
-#benchmarkButton {
-    background: linear-gradient(145deg, #5cdbd3, #1890ff);
-    color: white;
-}
-
-#themeButton {
-    background: linear-gradient(145deg, var(--button-gradient-1), var(--button-gradient-2));
-    color: var(--button-text);
-}
-
 /* Theme Dropdown Styles */
 .theme-dropdown {
     position: absolute;
@@ -1074,9 +1079,9 @@ button {
 
 @supports (padding: max(0px)) {
     .top-controls {
-        padding-left: max(20px, env(safe-area-inset-left));
-        padding-right: max(20px, env(safe-area-inset-right));
-        padding-top: max(10px, env(safe-area-inset-top));
+        padding-left: max(15px, env(safe-area-inset-left));
+        padding-right: max(15px, env(safe-area-inset-right));
+        padding-top: max(8px, env(safe-area-inset-top));
     }
     
     .container {
@@ -1641,62 +1646,5 @@ body.keypad-open {
     .comments-editor {
         font-size: 12pt;
         padding: 10px;
-    }
-}
-
-/* Collar Plot Button Styles */
-#collarPlotButton {
-    background: linear-gradient(145deg, #e6f4ff, #bae0ff) !important;
-    color: #0050b3 !important;
-}
-
-#collarPlotButton:hover {
-    background: linear-gradient(145deg, #bae0ff, #91caff) !important;
-    transform: translateY(-2px) !important;
-    box-shadow: 0 4px 8px rgba(0,0,0,0.1) !important;
-}
-
-/* Collar Plot Dialog Styles */
-#collarPlotDialog .modal-content {
-    max-height: 90vh;
-}
-
-#collarPlotDialog .modal-body {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-}
-
-#collarPlotChart {
-    max-width: 100%;
-    max-height: 100%;
-}
-
-/* Mobile responsiveness for collar plot */
-@media (max-width: 768px) {
-    #collarPlotDialog .modal-content {
-        width: 95vw !important;
-        height: 80vh;
-    }
-    
-    #collarPlotDialog .modal-body {
-        padding: 10px;
-    }
-    
-    #collarPlotButton {
-        width: 38px !important;
-        height: 38px !important;
-        min-width: 44px !important;
-        min-height: 44px !important;
-        font-size: 1.1em !important;
-        margin: 0 1px !important;
-    }
-}
-
-@media (max-width: 480px) {
-    #collarPlotButton {
-        width: 36px !important;
-        height: 36px !important;
-        font-size: 1em !important;
     }
 }
