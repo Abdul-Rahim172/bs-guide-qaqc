@@ -1061,44 +1061,82 @@ function setupTextBoxDrag(textBox) {
 
 function saveToIndexedDB(key, data) {
     return new Promise((resolve, reject) => {
-        const request = indexedDB.open('BSGuideDB', 1);
-        
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => {
-            const db = request.result;
-            const transaction = db.transaction(['data'], 'readwrite');
-            const store = transaction.objectStore('data');
+        try {
+            const request = indexedDB.open('BSGuideDB', 1);
             
-            store.put({ id: key, data: data });
-            transaction.oncomplete = () => resolve();
-            transaction.onerror = () => reject(transaction.error);
-        };
-        
-        request.onupgradeneeded = () => {
-            const db = request.result;
-            if (!db.objectStoreNames.contains('data')) {
-                db.createObjectStore('data', { keyPath: 'id' });
-            }
-        };
+            request.onerror = () => {
+                console.log('IndexedDB error:', request.error);
+                resolve(); // Resolve anyway to not block save
+            };
+            
+            request.onsuccess = () => {
+                try {
+                    const db = request.result;
+                    const transaction = db.transaction(['data'], 'readwrite');
+                    const store = transaction.objectStore('data');
+                    
+                    store.put({ id: key, data: data });
+                    transaction.oncomplete = () => resolve();
+                    transaction.onerror = () => {
+                        console.log('Transaction error:', transaction.error);
+                        resolve(); // Resolve anyway
+                    };
+                } catch (e) {
+                    console.log('IndexedDB transaction error:', e);
+                    resolve(); // Resolve anyway
+                }
+            };
+            
+            request.onupgradeneeded = () => {
+                try {
+                    const db = request.result;
+                    if (!db.objectStoreNames.contains('data')) {
+                        db.createObjectStore('data', { keyPath: 'id' });
+                    }
+                } catch (e) {
+                    console.log('IndexedDB upgrade error:', e);
+                }
+            };
+        } catch (e) {
+            console.log('IndexedDB open error:', e);
+            resolve(); // Resolve anyway to not block save
+        }
     });
 }
 
 function loadFromIndexedDB(key) {
     return new Promise((resolve, reject) => {
-        const request = indexedDB.open('BSGuideDB', 1);
-        
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => {
-            const db = request.result;
-            const transaction = db.transaction(['data'], 'readonly');
-            const store = transaction.objectStore('data');
+        try {
+            const request = indexedDB.open('BSGuideDB', 1);
             
-            const getRequest = store.get(key);
-            getRequest.onsuccess = () => {
-                resolve(getRequest.result ? getRequest.result.data : null);
+            request.onerror = () => {
+                console.log('IndexedDB error:', request.error);
+                resolve(null);
             };
-            getRequest.onerror = () => reject(getRequest.error);
-        };
+            
+            request.onsuccess = () => {
+                try {
+                    const db = request.result;
+                    const transaction = db.transaction(['data'], 'readonly');
+                    const store = transaction.objectStore('data');
+                    
+                    const getRequest = store.get(key);
+                    getRequest.onsuccess = () => {
+                        resolve(getRequest.result ? getRequest.result.data : null);
+                    };
+                    getRequest.onerror = () => {
+                        console.log('Get request error:', getRequest.error);
+                        resolve(null);
+                    };
+                } catch (e) {
+                    console.log('IndexedDB transaction error:', e);
+                    resolve(null);
+                }
+            };
+        } catch (e) {
+            console.log('IndexedDB open error:', e);
+            resolve(null);
+        }
     });
 }
 
@@ -1165,18 +1203,10 @@ function changeTheme(theme) {
     currentTheme = theme;
     updateChartColors();
     
-    try {
-        saveToIndexedDB('qaqcTheme', theme).catch(e => {
-            console.log('Could not save theme preference to IndexedDB');
-            try {
-                localStorage.setItem('qaqcTheme', theme);
-            } catch (e2) {
-                console.log('Could not save theme preference to localStorage');
-            }
-        });
-    } catch (e) {
+    // Save theme without blocking
+    saveToIndexedDB('qaqcTheme', theme).catch(e => {
         console.log('Could not save theme preference');
-    }
+    });
 }
 
 function updateChartColors() {
@@ -1967,84 +1997,112 @@ function createProgressDataObject() {
 }
 
 function downloadFallback(blob, filename) {
-    const downloadLink = document.createElement('a');
-    downloadLink.href = URL.createObjectURL(blob);
-    downloadLink.download = filename;
-    
-    document.body.appendChild(downloadLink);
-    downloadLink.click();
-    document.body.removeChild(downloadLink);
-    
-    setTimeout(() => {
-        URL.revokeObjectURL(downloadLink.href);
-    }, 100);
+    try {
+        const downloadLink = document.createElement('a');
+        downloadLink.href = URL.createObjectURL(blob);
+        downloadLink.download = filename;
+        
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+        document.body.removeChild(downloadLink);
+        
+        // Clean up the URL object
+        setTimeout(() => URL.revokeObjectURL(downloadLink.href), 100);
+    } catch (error) {
+        console.error('Download fallback error:', error);
+        showToast('Error downloading file. Please try again.');
+    }
 }
 
+// FIXED: Save Progress function with proper error handling
 async function saveProgress() {
-    console.log('Save Progress clicked'); // Debug log
+    console.log('Save Progress clicked');
     
+    // Check if there's data to save
     if (Object.keys(storedValues).length === 0 && !jsonData) {
         showToast("No data to save. Please import data or add values first.");
         return;
     }
     
     try {
+        showLoading(true);
+        
+        // Update all text box values
         updateAllTextBoxValues();
         
-        await saveToIndexedDB('userComments', userComments);
+        // Try to save comments to IndexedDB (don't block if it fails)
+        try {
+            await saveToIndexedDB('userComments', userComments);
+        } catch (e) {
+            console.log('Could not save comments to IndexedDB:', e);
+        }
         
+        // Create progress data
         const progressData = createProgressDataObject();
         const jsonString = JSON.stringify(progressData);
         const blob = new Blob([jsonString], {type: 'application/json'});
         
-        // Try to use existing file handle
+        // Try to save to existing file if we have a handle
         if (currentFileHandle) {
             try {
                 const writable = await currentFileHandle.createWritable();
                 await writable.write(blob);
                 await writable.close();
                 
-                showToast("File saved successfully!");
+                showLoading(false);
+                showToast("File updated successfully!");
                 return;
             } catch (err) {
                 console.log("Error saving to existing file:", err);
                 currentFileHandle = null;
+                // Continue to Save As
             }
         }
         
-        // If no file handle or error, call save as
+        // If no handle or error, do Save As
+        showLoading(false);
         await saveAsProgress();
         
     } catch (err) {
         console.error("Error in save operation:", err);
+        showLoading(false);
         showToast("Error saving file. Please try again.");
     }
 }
 
+// FIXED: Save As Progress function with proper error handling
 async function saveAsProgress() {
-    console.log('Save As clicked'); // Debug log
+    console.log('Save As Progress clicked');
     
+    // Check if there's data to save
     if (Object.keys(storedValues).length === 0 && !jsonData) {
         showToast("No data to save. Please import data or add values first.");
         return;
     }
     
     try {
+        showLoading(true);
+        
+        // Update all text box values
         updateAllTextBoxValues();
         
-        await saveToIndexedDB('userComments', userComments);
+        // Try to save comments to IndexedDB (don't block if it fails)
+        try {
+            await saveToIndexedDB('userComments', userComments);
+        } catch (e) {
+            console.log('Could not save comments to IndexedDB:', e);
+        }
         
+        // Create progress data
         const progressData = createProgressDataObject();
         const jsonString = JSON.stringify(progressData);
         const blob = new Blob([jsonString], {type: 'application/json'});
         
-        const filename = `${importedFileName || 'QAQC'}.rah`;
-        
-        // Check if File System Access API is supported
+        // Try File System Access API if supported
         if ('showSaveFilePicker' in window) {
             try {
                 const fileHandle = await window.showSaveFilePicker({
-                    suggestedName: filename,
+                    suggestedName: `${importedFileName || 'QAQC'}.rah`,
                     types: [{
                         description: 'QAQC Progress File',
                         accept: {'application/json': ['.rah']}
@@ -2057,30 +2115,41 @@ async function saveAsProgress() {
                 await writable.write(blob);
                 await writable.close();
                 
+                showLoading(false);
                 showToast("Progress saved successfully!");
+                return;
             } catch (err) {
+                // User cancelled or error occurred
                 if (err.name === 'AbortError') {
-                    console.log('User cancelled save dialog');
-                    return;
+                    showLoading(false);
+                    return; // User cancelled, don't show error
                 }
-                console.log("Error with showSaveFilePicker:", err);
-                // Fallback to download
-                downloadFallback(blob, filename);
-                showToast("File saved to Downloads folder");
+                console.log('File System Access API error:', err);
+                // Fall through to download fallback
             }
-        } else {
-            // Browser doesn't support File System Access API, use download
-            downloadFallback(blob, filename);
-            showToast("File saved to Downloads folder");
         }
+        
+        // Use download fallback
+        downloadFallback(blob, `${importedFileName || 'QAQC'}.rah`);
+        showLoading(false);
+        showToast("Progress saved to Downloads folder.");
+        
     } catch (err) {
-        console.error("Error saving file:", err);
-        const filename = `${importedFileName || 'QAQC'}.rah`;
-        const progressData = createProgressDataObject();
-        const jsonString = JSON.stringify(progressData);
-        const blob = new Blob([jsonString], {type: 'application/json'});
-        downloadFallback(blob, filename);
-        showToast("File saved to Downloads folder");
+        console.error("Error in save as operation:", err);
+        
+        // Last resort: try download fallback
+        try {
+            const progressData = createProgressDataObject();
+            const jsonString = JSON.stringify(progressData);
+            const blob = new Blob([jsonString], {type: 'application/json'});
+            downloadFallback(blob, `${importedFileName || 'QAQC'}.rah`);
+            showLoading(false);
+            showToast("Progress saved to Downloads folder.");
+        } catch (fallbackErr) {
+            console.error("Download fallback also failed:", fallbackErr);
+            showLoading(false);
+            showToast("Error saving file. Please try again.");
+        }
     }
 }
 
@@ -2315,6 +2384,348 @@ function calculateMetricsForPlanLength() {
         below: below,
         compliance: total > 0 ? (good / total) * 100 : 0
     };
+}
+
+// PDF Generation Functions - keeping your existing PDF code
+// (All your existing PDF generation functions remain the same)
+
+function drawCollarPlotOnPDF(doc, x, y, width, height, patternName) {
+    if (Object.keys(collarData).length === 0) {
+        return;
+    }
+    
+    const planPoints = [];
+    const actualPoints = [];
+    
+    Object.entries(collarData).forEach(([holeID, coords]) => {
+        planPoints.push({ x: coords.planX, y: coords.planY, id: holeID });
+        actualPoints.push({ x: coords.actualX, y: coords.actualY, id: holeID });
+    });
+    
+    const allX = [...planPoints.map(p => p.x), ...actualPoints.map(p => p.x)];
+    const allY = [...planPoints.map(p => p.y), ...actualPoints.map(p => p.y)];
+    
+    const minX = Math.min(...allX);
+    const maxX = Math.max(...allX);
+    const minY = Math.min(...allY);
+    const maxY = Math.max(...allY);
+    
+    const rangeX = maxX - minX;
+    const rangeY = maxY - minY;
+    
+    doc.setDrawColor(0);
+    doc.setLineWidth(0.5);
+    doc.rect(x, y, width, height);
+    
+    doc.setFontSize(16);
+    doc.setFont('helvetica', 'bold');
+    doc.text(`${patternName} Plot`, x + width / 2, y - 10, { align: 'center' });
+    
+    const legendY = y - 5;
+    const legendStartX = x + width / 2 - 30;
+    
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    
+    doc.setDrawColor(0, 0, 255);
+    doc.setFillColor(255, 255, 255);
+    doc.circle(legendStartX, legendY, 1.5, 'D');
+    doc.setTextColor(0);
+    doc.text('Plan', legendStartX + 5, legendY + 1);
+    
+    doc.setDrawColor(255, 0, 0);
+    doc.setFillColor(255, 0, 0);
+    doc.circle(legendStartX + 30, legendY, 1.5, 'FD');
+    doc.text('Actual', legendStartX + 35, legendY + 1);
+    
+    doc.setDrawColor(100);
+    doc.setLineWidth(0.3);
+    
+    doc.line(x, y + height, x + width, y + height);
+    doc.line(x, y, x, y + height);
+    
+    doc.setDrawColor(200);
+    doc.setLineWidth(0.1);
+    const gridLines = 10;
+    
+    for (let i = 1; i < gridLines; i++) {
+        const gridX = x + (width / gridLines) * i;
+        const gridY = y + (height / gridLines) * i;
+        
+        doc.line(gridX, y, gridX, y + height);
+        doc.line(x, gridY, x + width, gridY);
+    }
+    
+    function toCanvasX(dataX) {
+        return x + ((dataX - minX) / rangeX) * width;
+    }
+    
+    function toCanvasY(dataY) {
+        return y + height - ((dataY - minY) / rangeY) * height;
+    }
+    
+    doc.setDrawColor(0, 0, 255);
+    doc.setFillColor(255, 255, 255);
+    planPoints.forEach(point => {
+        const canvasX = toCanvasX(point.x);
+        const canvasY = toCanvasY(point.y);
+        doc.circle(canvasX, canvasY, 1.5, 'D');
+    });
+    
+    doc.setDrawColor(255, 0, 0);
+    doc.setFillColor(255, 0, 0);
+    actualPoints.forEach(point => {
+        const canvasX = toCanvasX(point.x);
+        const canvasY = toCanvasY(point.y);
+        doc.circle(canvasX, canvasY, 1.5, 'FD');
+    });
+    
+    doc.setFontSize(11);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(0);
+    
+    doc.text('Y Coordinate', x - 10, y + height / 2, { angle: 90, align: 'center' });
+    
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'normal');
+    
+    doc.text(minX.toFixed(1), x, y + height + 5, { align: 'left' });
+    doc.text(maxX.toFixed(1), x + width, y + height + 5, { align: 'right' });
+    
+    doc.text(minY.toFixed(1), x - 3, y + height, { align: 'right' });
+    doc.text(maxY.toFixed(1), x - 3, y, { align: 'right' });
+}
+
+function addFooter(doc) {
+    const pageCount = doc.internal.getNumberOfPages();
+    
+    for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        
+        const pageWidth = doc.internal.pageSize.width;
+        const pageHeight = doc.internal.pageSize.height;
+        
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(0);
+        
+        doc.text(String(i), 15, pageHeight - 10);
+        
+        const now = new Date();
+        const day = String(now.getDate()).padStart(2, '0');
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const year = now.getFullYear();
+        const dateString = `${day}-${month}-${year}`;
+        
+        doc.text(dateString, pageWidth - 15, pageHeight - 10, { align: 'right' });
+    }
+}
+
+function drawDonutChart(doc, x, y, radius, percentage, title) {
+    const centerX = x;
+    const centerY = y;
+    
+    const fillColor = percentage >= 80 ? [0, 128, 0] : [255, 0, 0];
+    
+    doc.setDrawColor(200, 200, 200);
+    doc.setFillColor(200, 200, 200);
+    doc.circle(centerX, centerY, radius, 'F');
+    
+    if (percentage > 0) {
+        const fullCircle = 2 * Math.PI;
+        const arcAngle = (percentage / 100) * fullCircle;
+        
+        const startAngle = -Math.PI / 2;
+        const endAngle = startAngle + arcAngle;
+        
+        doc.setFillColor(fillColor[0], fillColor[1], fillColor[2]);
+        
+        if (percentage >= 100) {
+            doc.circle(centerX, centerY, radius, 'F');
+        } else {
+            doc.saveGraphicsState();
+            
+            doc.moveTo(centerX, centerY);
+            doc.lineTo(centerX, centerY - radius);
+            
+            const arcSegments = 36;
+            const angleStep = arcAngle / arcSegments;
+            for (let i = 1; i <= arcSegments; i++) {
+                const angle = startAngle + (i * angleStep);
+                if (angle > endAngle) break;
+                
+                const x = centerX + radius * Math.cos(angle);
+                const y = centerY + radius * Math.sin(angle);
+                doc.lineTo(x, y);
+            }
+            
+            doc.lineTo(centerX, centerY);
+            
+            doc.fill();
+            doc.restoreGraphicsState();
+        }
+    }
+    
+    doc.setFillColor(255, 255, 255);
+    doc.circle(centerX, centerY, radius * 0.6, 'F');
+    
+    const percentText = `${percentage.toFixed(1)}%`;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.setTextColor(fillColor[0], fillColor[1], fillColor[2]);
+    doc.text(percentText, centerX, centerY + 4, { align: 'center' });
+    
+    doc.setTextColor(0);
+}
+
+function drawCollarBoxPlot(doc, x, y, width, height, title) {
+    const offsets = [];
+    Object.values(collarData).forEach(hole => {
+        if (hole.offset !== undefined && !isNaN(hole.offset)) {
+            offsets.push(hole.offset);
+        }
+    });
+    
+    if (offsets.length === 0) return;
+    
+    offsets.sort((a, b) => a - b);
+    
+    const chartX = x;
+    const chartY = y;
+    const chartWidth = width;
+    const chartHeight = height;
+    
+    doc.setDrawColor(0);
+    doc.rect(chartX, chartY, chartWidth, chartHeight);
+    
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.text(title, chartX + chartWidth / 2, chartY - 2, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    
+    const min = offsets[0];
+    const max = offsets[offsets.length - 1];
+    const maxValue = Math.max(collarTolerance * 2, max * 1.1);
+    const scale = chartHeight / maxValue;
+    
+    const q1Index = Math.floor(offsets.length * 0.25);
+    const q2Index = Math.floor(offsets.length * 0.5);
+    const q3Index = Math.floor(offsets.length * 0.75);
+    
+    const q1 = offsets[q1Index];
+    const q2 = offsets[q2Index];
+    const q3 = offsets[q3Index];
+    
+    const q1Y = chartY + chartHeight - (q1 * scale);
+    const q2Y = chartY + chartHeight - (q2 * scale);
+    const q3Y = chartY + chartHeight - (q3 * scale);
+    const minY = chartY + chartHeight - (min * scale);
+    const maxY = chartY + chartHeight - (max * scale);
+    
+    const boxWidth = chartWidth * 0.3;
+    const centerX = chartX + chartWidth / 2;
+    
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(0);
+    doc.setLineWidth(0.5);
+    doc.rect(centerX - boxWidth/2, q3Y, boxWidth, q1Y - q3Y, 'FD');
+    
+    doc.setLineWidth(1);
+    doc.line(centerX - boxWidth/2, q2Y, centerX + boxWidth/2, q2Y);
+    
+    doc.setLineWidth(0.3);
+    doc.line(centerX, q1Y, centerX, minY);
+    doc.line(centerX, q3Y, centerX, maxY);
+    
+    doc.line(centerX - boxWidth/4, minY, centerX + boxWidth/4, minY);
+    doc.line(centerX - boxWidth/4, maxY, centerX + boxWidth/4, maxY);
+    
+    doc.setDrawColor(255, 0, 0);
+    doc.setLineWidth(0.8);
+    const toleranceY = chartY + chartHeight - (collarTolerance * scale);
+    doc.line(chartX, toleranceY, chartX + chartWidth, toleranceY);
+    
+    doc.setFontSize(8);
+    doc.setTextColor(0);
+    doc.text(`Min: ${min.toFixed(2)}`, chartX + chartWidth + 2, minY);
+    doc.text(`Q1: ${q1.toFixed(2)}`, chartX + chartWidth + 2, q1Y);
+    doc.text(`Med: ${q2.toFixed(2)}`, chartX + chartWidth + 2, q2Y);
+    doc.text(`Q3: ${q3.toFixed(2)}`, chartX + chartWidth + 2, q3Y);
+    doc.text(`Max: ${max.toFixed(2)}`, chartX + chartWidth + 2, maxY);
+    
+    doc.setTextColor(255, 0, 0);
+    doc.text(`Tol: ${collarTolerance.toFixed(2)}`, chartX + chartWidth + 2, toleranceY);
+    
+    doc.setTextColor(0);
+}
+
+function drawBarChart(doc, x, y, width, height, data, labels, tolerance, title) {
+    const chartX = x;
+    const chartY = y;
+    const chartWidth = width;
+    const chartHeight = height;
+    
+    doc.setDrawColor(0);
+    doc.rect(chartX, chartY, chartWidth, chartHeight);
+    
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.text(title, chartX + chartWidth / 2, chartY - 2, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    
+    const maxValue = Math.max(tolerance * 1.5, ...data.map(val => Math.abs(val)));
+    
+    const zeroY = chartY + chartHeight / 2;
+    doc.setDrawColor(0);
+    doc.setLineWidth(0.2);
+    doc.line(chartX, zeroY, chartX + chartWidth, zeroY);
+    
+    doc.setDrawColor(255, 0, 0);
+    doc.setLineWidth(0.3);
+    
+    const posToleranceY = zeroY - (tolerance / maxValue) * (chartHeight / 2);
+    doc.line(chartX, posToleranceY, chartX + chartWidth, posToleranceY);
+    
+    const negToleranceY = zeroY + (tolerance / maxValue) * (chartHeight / 2);
+    doc.line(chartX, negToleranceY, chartX + chartWidth, negToleranceY);
+    
+    doc.setDrawColor(0);
+    
+    const maxBars = 20;
+    const numBars = Math.min(data.length, maxBars);
+    const barWidth = chartWidth / (numBars * 1.5);
+    
+    for (let i = 0; i < numBars; i++) {
+        const barX = chartX + (i * chartWidth / numBars) + (chartWidth / numBars - barWidth) / 2;
+        const value = data[i];
+        
+        let barHeight, barY;
+        if (value >= 0) {
+            barHeight = (value / maxValue) * (chartHeight / 2);
+            barY = zeroY - barHeight;
+        } else {
+            barHeight = (Math.abs(value) / maxValue) * (chartHeight / 2);
+            barY = zeroY;
+        }
+        
+        if (Math.abs(value) <= tolerance) {
+            doc.setFillColor(0, 128, 0);
+        } else {
+            doc.setFillColor(255, 0, 0);
+        }
+        
+        doc.rect(barX, barY, barWidth, barHeight, 'F');
+        
+        doc.setFontSize(8);
+        doc.setTextColor(0);
+        doc.text(value.toFixed(1), barX + barWidth/2, value >= 0 ? barY - 1 : barY + barHeight + 3, { align: 'center' });
+    }
+    
+    doc.setFontSize(9);
+    doc.text(`+${tolerance.toFixed(1)}`, chartX + chartWidth + 2, posToleranceY);
+    doc.text(`-${tolerance.toFixed(1)}`, chartX + chartWidth + 2, negToleranceY);
+    
+    doc.setTextColor(0);
 }
 
 // PDF Generation Functions
