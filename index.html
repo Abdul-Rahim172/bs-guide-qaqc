@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>BS GUIDE</title>
+    
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#1a2980">
+    <meta name="description" content="BS GUIDE - Quality Assurance and Quality Control Application">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="BS GUIDE">
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- Favicon and App Icons -->
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+    
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="styles.css">
+    
+    <!-- External Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+</head>
+<body>
+    <!-- PWA Install Prompt -->
+    <div id="installPrompt" style="display: none; position: fixed; top: 0; left: 0; right: 0; background: #1a2980; color: white; padding: 10px; text-align: center; z-index: 10000;">
+        <span>Install BS GUIDE app for better experience</span>
+        <button id="installBtn" style="margin-left: 10px; padding: 5px 10px; background: white; color: #1a2980; border: none; border-radius: 3px; cursor: pointer;">Install</button>
+        <button id="dismissBtn" style="margin-left: 5px; padding: 5px 10px; background: transparent; color: white; border: 1px solid white; border-radius: 3px; cursor: pointer;">Dismiss</button>
+    </div>
+
+    <!-- Custom Keypad Toggle Arrow -->
+    <div id="keypadToggle" class="keypad-toggle">
+        <i class="fas fa-chevron-right"></i>
+    </div>
+
+    <!-- Custom Keypad -->
+    <div id="customKeypad" class="custom-keypad">
+        <div class="keypad-header">
+            <span>Number Keypad</span>
+            <button id="keypadClose" class="keypad-close-btn">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="keypad-grid">
+            <button class="keypad-btn" data-value="7">7</button>
+            <button class="keypad-btn" data-value="8">8</button>
+            <button class="keypad-btn" data-value="9">9</button>
+            <button class="keypad-btn" data-value="4">4</button>
+            <button class="keypad-btn" data-value="5">5</button>
+            <button class="keypad-btn" data-value="6">6</button>
+            <button class="keypad-btn" data-value="1">1</button>
+            <button class="keypad-btn" data-value="2">2</button>
+            <button class="keypad-btn" data-value="3">3</button>
+            <button class="keypad-btn keypad-zero" data-value="0">0</button>
+            <button class="keypad-btn" data-value=".">.</button>
+            <button class="keypad-btn keypad-delete" data-action="delete">
+                <i class="fas fa-backspace"></i>
+            </button>
+        </div>
+        <div class="keypad-actions">
+            <button id="keypadClear" class="keypad-action-btn keypad-clear">Clear</button>
+            <button id="keypadNext" class="keypad-action-btn keypad-next">Next</button>
+            <button id="keypadDone" class="keypad-action-btn keypad-done">Done</button>
+        </div>
+    </div>
+
+    <div class="top-controls">
+        <!-- New App Title/Logo Section -->
+        <div class="app-title">
+            <div class="app-logo">
+                <img src="logo.png" alt="BS GUIDE Logo" onerror="this.style.display='none'">
+            </div>
+            <h1>BS GUIDE</h1>
+        </div>
+        
+        <!-- Buttons Section - All moved to the right -->
+        <div class="buttons-section">
+            <button id="benchmarkButton" title="Benchmarks">
+                <i class="fas fa-sliders-h"></i>
+            </button>
+            
+            <button id="themeButton" title="Change Theme">
+                <i class="fas fa-paint-brush"></i>
+            </button>
+            
+            <label id="fileInputLabel" title="Import Excel">
+                <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.txt" />
+                <i class="fas fa-file-import"></i>
+            </label>
+            
+            <!-- Target Depth Import Button -->
+            <label id="targetDepthInputLabel" title="Import Target Depths">
+                <input type="file" id="targetDepthInput" accept=".xlsx,.xls,.csv,.txt" />
+                <i class="fas fa-bullseye"></i>
+            </label>
+            
+            <!-- Table View / Manual Hole Buttons -->
+            <button id="tableViewButton" title="Table View">
+                <i class="fas fa-table"></i>
+            </button>
+            <button id="addHoleButton" title="Add Hole Manually">
+                <i class="fas fa-map-marker-alt"></i>
+            </button>
+            <button id="findHoleButton" title="Find Hole">
+                <i class="fas fa-search"></i>
+            </button>
+            
+            <label id="loadProgressLabel" title="Load Progress">
+                <input type="file" id="loadProgressInput" accept=".rah" />
+                <i class="fas fa-folder-open"></i>
+            </label>
+            <button id="saveProgressButton" title="Save Progress">
+                <i class="fas fa-save"></i>
+            </button>
+            <button id="saveAsButton" title="Save As">
+                <i class="fas fa-copy"></i>
+            </button>
+            <button id="exportButton" title="Export">
+                <i class="fas fa-file-export"></i>
+            </button>
+            <button id="insightsButton" title="Insights">
+                <i class="fas fa-lightbulb"></i>
+            </button>
+            
+            <!-- NEW: Comments Button (Replaces Collar Plot) -->
+            <button id="commentsButton" title="Comments">
+                <i class="fas fa-comment-alt"></i>
+            </button>
+            
+            <button id="photosButton" title="Attach Photos">
+                <i class="fas fa-camera"></i>
+            </button>
+            
+            <button id="downloadPDFBtn" title="Download PDF">
+                <i class="fas fa-file-pdf"></i>
+            </button>
+            <button id="toggleIdsButton" title="Toggle IDs">
+                <i class="fas fa-id-card"></i>
+            </button>
+            <button id="toggleLengthsButton" title="Toggle Lengths">
+                <i class="fas fa-ruler"></i>
+            </button>
+            <button id="fitViewButton" title="Fit View">
+                <i class="fas fa-expand"></i>
+            </button>
+            
+            <!-- Point Size Controls -->
+            <button id="increasePointSizeButton" title="Increase Point Size">
+                <i class="fas fa-plus-circle"></i>
+            </button>
+            <button id="decreasePointSizeButton" title="Decrease Point Size">
+                <i class="fas fa-minus-circle"></i>
+            </button>
+            
+            <!-- Label Position Controls -->
+            <button id="labelUpButton" title="Move Labels Up">
+                <i class="fas fa-arrow-up"></i>
+            </button>
+            <button id="labelDownButton" title="Move Labels Down">
+                <i class="fas fa-arrow-down"></i>
+            </button>
+            <button id="labelLeftButton" title="Move Labels Left">
+                <i class="fas fa-arrow-left"></i>
+            </button>
+            <button id="labelRightButton" title="Move Labels Right">
+                <i class="fas fa-arrow-right"></i>
+            </button>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="chart-container">
+            <canvas id="myChart"></canvas>
+        </div>
+
+        <!-- Map Search -->
+        <div id="mapSearch" class="map-search" style="display: none;">
+            <div class="map-search-row">
+                <input type="text" id="mapSearchInput" placeholder="Find hole ID" autocomplete="off" />
+                <button id="mapSearchClose" title="Close search"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="mapSearchResults" class="map-search-results"></div>
+        </div>
+
+        <!-- Manual Hole Placement Bar -->
+        <div id="placementBar" class="placement-bar" style="display: none;">
+            <div class="placement-hint">
+                <strong id="placementTitle">Add hole</strong>
+                <span>Drag the pin to the hole location</span>
+                <span id="placementCoords" class="placement-coords"></span>
+            </div>
+            <div class="placement-fields">
+                <label>Hole ID <input type="text" id="placementId" autocomplete="off" /></label>
+                <label>Plan Length <input type="text" id="placementPlanLength" inputmode="decimal" placeholder="Optional" autocomplete="off" /></label>
+                <button id="placementConfirm" class="primary-button"><i class="fas fa-check"></i> <span id="placementConfirmText">Place Hole</span></button>
+                <button id="placementCancel" class="secondary-button">Cancel</button>
+            </div>
+        </div>
+
+        <!-- Table View -->
+        <div id="tableView" class="table-view" style="display: none;">
+            <div class="table-view-bar">
+                <input type="text" id="tableSearch" placeholder="Find hole ID" autocomplete="off" />
+                <span id="tableCount"></span>
+            </div>
+            <div class="table-view-scroll">
+                <table id="dataTable">
+                    <thead><tr id="dataTableHead"></tr></thead>
+                    <tbody id="dataTableBody"></tbody>
+                </table>
+                <p id="tableEmpty" class="table-empty">No holes yet. Import a drill hole file or add a hole manually.</p>
+            </div>
+        </div>
+        <div id="complianceContainer">
+            <div id="insightsContent">
+                <div id="burdenCompliance" class="compliance-text"></div>
+                <div id="spacingCompliance" class="compliance-text"></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Benchmark Dialog -->
+    <div id="benchmarkDialog" class="modal">
+        <div class="modal-content" id="draggableDialog">
+            <div class="modal-header" id="dialogHeader">
+                <h2>Benchmark Settings</h2>
+                <span class="close">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="input-group">
+                    <label for="dialogBurdenInput">Burden:</label>
+                    <input type="number" id="dialogBurdenInput" step="0.1" value="4.7" />
+                </div>
+                <div class="input-group">
+                    <label for="dialogSpacingInput">Spacing:</label>
+                    <input type="number" id="dialogSpacingInput" step="0.1" value="5.2" />
+                </div>
+                <div class="input-group">
+                    <label for="dialogInitialStemmingInput">Initial Stemming:</label>
+                    <input type="number" id="dialogInitialStemmingInput" step="0.1" value="3.2" />
+                </div>
+                <div class="input-group">
+                    <label for="dialogFinalStemmingInput">Final Stemming:</label>
+                    <input type="number" id="dialogFinalStemmingInput" step="0.1" value="3.2" />
+                </div>
+                
+                <div class="separator-line"></div>
+                <h3>Tolerance Settings</h3>
+                
+                <div class="input-group">
+                    <label for="dialogBurdenToleranceInput">Burden Tolerance:</label>
+                    <input type="number" id="dialogBurdenToleranceInput" step="0.1" value="0.3" />
+                </div>
+                <div class="input-group">
+                    <label for="dialogSpacingToleranceInput">Spacing Tolerance:</label>
+                    <input type="number" id="dialogSpacingToleranceInput" step="0.1" value="0.3" />
+                </div>
+                <div class="input-group">
+                    <label for="dialogInitialStemmingToleranceInput">Initial Stemming Tolerance:</label>
+                    <input type="number" id="dialogInitialStemmingToleranceInput" step="0.1" value="0.3" />
+                </div>
+                <div class="input-group">
+                    <label for="dialogFinalStemmingToleranceInput">Final Stemming Tolerance:</label>
+                    <input type="number" id="dialogFinalStemmingToleranceInput" step="0.1" value="0.3" />
+                </div>
+                <div class="input-group">
+                    <label for="dialogLengthToleranceInput">Length Tolerance:</label>
+                    <input type="number" id="dialogLengthToleranceInput" step="0.1" value="0.5" />
+                </div>
+                <div class="input-group">
+                    <label for="dialogCollarToleranceInput">Collar Tolerance:</label>
+                    <input type="number" id="dialogCollarToleranceInput" step="0.1" value="0.3" />
+                </div>
+                
+                <div class="separator-line"></div>
+                <h3>Display Settings</h3>
+                
+                <div class="input-group">
+                    <label for="dialogManualHoleColorInput">Added Hole Colour:</label>
+                    <input type="color" id="dialogManualHoleColorInput" value="#ff0000" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="applyBenchmarkButton">Apply</button>
+                <button id="cancelBenchmarkButton">Cancel</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Data Preview Dialog -->
+    <div id="dataPreviewDialog" class="modal">
+        <div class="modal-content" id="previewDialogContent" style="width: 900px; max-width: 95%;">
+            <div class="modal-header">
+                <h2>Data Preview - Select Header Row</h2>
+                <span class="close" id="closePreview">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="input-group" style="margin-bottom: 20px;">
+                    <label for="headerRowInput" style="width: auto; margin-right: 10px;">Header Row Number:</label>
+                    <input type="number" id="headerRowInput" min="1" value="7" style="width: 100px;" />
+                    <span style="margin-left: 10px; color: #666; font-size: 14px;">
+                        (Row 1 is the first row in the preview)
+                    </span>
+                </div>
+                
+                <div style="max-height: 400px; overflow: auto; border: 1px solid #ddd; border-radius: 4px; -webkit-overflow-scrolling: touch;">
+                    <table id="previewTable" style="width: 100%; border-collapse: collapse;">
+                        <thead id="previewTableHead"></thead>
+                        <tbody id="previewTableBody"></tbody>
+                    </table>
+                </div>
+                
+                <div style="margin-top: 15px; padding: 12px; background: #f8f9fa; border-radius: 4px; border-left: 4px solid #1a2980;">
+                    <strong style="color: #1a2980;">Instructions:</strong> 
+                    <ul style="margin: 8px 0; padding-left: 20px; font-size: 14px; line-height: 1.6;">
+                        <li>Review the data preview above</li>
+                        <li>Specify which row contains your column headers (ID, X, Y, Z)</li>
+                        <li>All rows before the header row will be removed</li>
+                        <li>Expected columns: <strong>ID</strong> (column A), <strong>X</strong> (column B), <strong>Y</strong> (column C), <strong>Z</strong> (column D), <strong>Plan Length</strong> (column E - optional)</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="confirmImportButton" class="primary-button">
+                    <i class="fas fa-check"></i> Import Data
+                </button>
+                <button id="cancelImportButton" class="secondary-button">
+                    <i class="fas fa-times"></i> Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- NEW: Comments Dialog -->
+    <div id="commentsDialog" class="modal">
+        <div class="modal-content" id="commentsDialogContent" style="width: 90vw; max-width: 1200px; height: 85vh;">
+            <div class="modal-header">
+                <h2>Comments & Notes</h2>
+                <span class="close" id="closeComments">&times;</span>
+            </div>
+            <div class="modal-body" style="height: calc(100% - 120px); padding: 20px; display: flex; flex-direction: column;">
+                <!-- Editor Toolbar -->
+                <div class="editor-toolbar">
+                    <select id="fontFamily" class="toolbar-select">
+                        <option value="Arial">Arial</option>
+                        <option value="Times New Roman">Times New Roman</option>
+                        <option value="Courier New">Courier New</option>
+                        <option value="Georgia">Georgia</option>
+                        <option value="Verdana">Verdana</option>
+                    </select>
+                    
+                    <select id="fontSize" class="toolbar-select">
+                        <option value="12">12pt</option>
+                        <option value="14" selected>14pt</option>
+                        <option value="16">16pt</option>
+                        <option value="18">18pt</option>
+                        <option value="20">20pt</option>
+                        <option value="24">24pt</option>
+                    </select>
+                    
+                    <input type="color" id="fontColor" class="toolbar-color" value="#000000" title="Font Color">
+                    
+                    <button id="boldBtn" class="toolbar-btn" title="Bold"><i class="fas fa-bold"></i></button>
+                    <button id="italicBtn" class="toolbar-btn" title="Italic"><i class="fas fa-italic"></i></button>
+                    <button id="underlineBtn" class="toolbar-btn" title="Underline"><i class="fas fa-underline"></i></button>
+                    
+                    <div class="toolbar-separator"></div>
+                    
+                    <button id="bulletBtn" class="toolbar-btn" title="Bullet List"><i class="fas fa-list-ul"></i></button>
+                    <button id="numberBtn" class="toolbar-btn" title="Numbered List"><i class="fas fa-list-ol"></i></button>
+                </div>
+                
+                <!-- Editor Area -->
+                <div id="commentsEditor" class="comments-editor" contenteditable="true"></div>
+            </div>
+            <div class="modal-footer">
+                <button id="saveCommentsButton" class="primary-button">
+                    <i class="fas fa-save"></i> Save Comments
+                </button>
+                <button id="closeCommentsButton" class="secondary-button">
+                    <i class="fas fa-times"></i> Close
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Photos Dialog -->
+    <div id="photosDialog" class="modal">
+        <div class="modal-content" id="photosDialogContent">
+            <div class="modal-header">
+                <h2>Photos</h2>
+                <span class="close" id="closePhotos">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="photo-actions">
+                    <label class="primary-button">
+                        <input type="file" id="photoCameraInput" accept="image/*" capture="environment" />
+                        <i class="fas fa-camera"></i> Take Photo
+                    </label>
+                    <label class="secondary-button">
+                        <input type="file" id="photoFileInput" accept="image/*" multiple />
+                        <i class="fas fa-images"></i> Choose Photos
+                    </label>
+                </div>
+                <p id="photosEmpty" class="table-empty">No photos yet. Photos you add appear at the end of the PDF report.</p>
+                <div id="photosGrid" class="photos-grid"></div>
+            </div>
+            <div class="modal-footer">
+                <button id="closePhotosButton" class="secondary-button">Done</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Theme Selector Dropdown -->
+    <div id="themeDropdown" class="theme-dropdown">
+        <div class="theme-title">Select Theme</div>
+        <div class="theme-option" data-theme="default">
+            <div class="color-preview default-theme"></div>
+            <span>Default</span>
+        </div>
+        <div class="theme-option" data-theme="ocean">
+            <div class="color-preview ocean-theme"></div>
+            <span>Ocean Depths</span>
+        </div>
+        <div class="theme-option" data-theme="sunset">
+            <div class="color-preview sunset-theme"></div>
+            <span>Warm Sunset</span>
+        </div>
+        <div class="theme-option" data-theme="forest">
+            <div class="color-preview forest-theme"></div>
+            <span>Forest</span>
+        </div>
+        <div class="theme-option" data-theme="desert">
+            <div class="color-preview desert-theme"></div>
+            <span>Desert</span>
+        </div>
+        <div class="theme-option" data-theme="royal">
+            <div class="color-preview royal-theme"></div>
+            <span>Royal</span>
+        </div>
+        <div class="theme-option" data-theme="neon">
+            <div class="color-preview neon-theme"></div>
+            <span>Neon</span>
+        </div>
+        <div class="theme-option" data-theme="mint">
+            <div class="color-preview mint-theme"></div>
+            <span>Mint</span>
+        </div>
+        <div class="theme-option" data-theme="autumn">
+            <div class="color-preview autumn-theme"></div>
+            <span>Autumn</span>
+        </div>
+        <div class="theme-option" data-theme="night">
+            <div class="color-preview night-theme"></div>
+            <span>Night Mode</span>
+        </div>
+    </div>
+
+    <!-- Loading Indicator -->
+    <div id="loadingIndicator" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.8); color: white; padding: 20px; border-radius: 8px; z-index: 10001;">
+        <i class="fas fa-spinner fa-spin"></i> Loading...
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
